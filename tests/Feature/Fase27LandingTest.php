@@ -146,7 +146,7 @@ class Fase27LandingTest extends TestCase
     {
         $this->get('/')
             ->assertSee('dalam format Word')
-            ->assertSee('Harga Terjangkau, per Triwulan');
+            ->assertSee('Biaya Transparan');
     }
 
     public function test_nomor_rekening_tidak_ditampilkan_publik(): void

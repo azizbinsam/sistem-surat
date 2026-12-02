@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AppSettings;
+use App\Models\Banner;
 use App\Models\PaketLangganan;
 use App\Models\VideoTutorial;
 use Illuminate\Support\Facades\Schema;
@@ -11,6 +13,10 @@ class LandingController extends Controller
     public function __invoke()
     {
         return view('welcome', [
+            // nama & logo aplikasi dari menu admin "Pengaturan Aplikasi"
+            'app' => AppSettings::current(),
+            // dipakai view untuk menyembunyikan seluruh bagian banner (bukan cuma isinya) bila tidak ada yang tayang
+            'adaBanner' => Banner::tayang('landing')->exists(),
             'harga' => $this->harga(),
             'gratis' => $this->gratis(),
             'videoTutorial' => Schema::hasTable('video_tutorial')

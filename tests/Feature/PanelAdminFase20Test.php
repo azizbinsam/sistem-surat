@@ -195,8 +195,9 @@ class PanelAdminFase20Test extends TestCase
         $this->assertDatabaseHas('rekening_donasi', ['nama_bank' => 'BCA', 'atas_nama' => 'Delix Studio']);
     }
 
-    public function test_dashboard_menampilkan_rekening_donasi_yang_sudah_diinput_admin(): void
+    public function test_dashboard_sekolah_tidak_lagi_menampilkan_blok_donasi(): void
     {
+        // Fase 31: blok "Dukung Kami" dihapus dari dashboard sekolah (rekening kini hanya di halaman invoice).
         RekeningDonasi::create([
             'nama_bank' => 'BCA', 'nomor_rekening' => '1234567890', 'atas_nama' => 'Delix Studio', 'urutan' => 1,
         ]);
@@ -207,10 +208,9 @@ class PanelAdminFase20Test extends TestCase
         ]);
         $user = User::factory()->create(['sekolah_id' => $sekolah->id]);
 
-        $response = $this->actingAs($user)->get('/dashboard');
-
-        $response->assertSee('Dukung Kami')
-            ->assertSee('BCA')
-            ->assertSee('1234567890');
+        $this->actingAs($user)->get('/dashboard')
+            ->assertOk()
+            ->assertDontSee('Dukung Kami')
+            ->assertDontSee('1234567890');
     }
 }
