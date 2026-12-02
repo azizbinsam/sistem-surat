@@ -77,9 +77,17 @@ class SekolahResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('nama_sekolah')->label('Sekolah')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('npsn')->label('NPSN')->searchable(),
+                Tables\Columns\TextColumn::make('kelengkapan')
+                    ->label('Profil')
+                    ->badge()
+                    ->state(fn(Sekolah $record) => $record->kelengkapan()['persen'] . '%')
+                    ->color(fn(string $state) => $state === '100%' ? 'success' : 'warning')
+                    ->tooltip(fn(Sekolah $record) => $record->kelengkapan()['lengkap']
+                        ? 'Profil lengkap'
+                        : 'Belum diisi: ' . implode(', ', $record->kelengkapan()['kurang'])),
                 Tables\Columns\TextColumn::make('tempat')->label('Kota/Kabupaten')->searchable()->toggleable(),
                 Tables\Columns\TextColumn::make('email')->searchable()->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('kontak_wa')->label('WhatsApp')->searchable()->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('kontak_wa')->label('WhatsApp')->searchable()->placeholder('-')->toggleable(),
                 Tables\Columns\TextColumn::make('users_count')->label('User')->sortable(),
                 Tables\Columns\TextColumn::make('transaksi_count')->label('Pengeluaran')->sortable(),
                 Tables\Columns\TextColumn::make('surat_digenerate_count')->label('Sudah di-generate')->sortable(),
@@ -109,9 +117,20 @@ class SekolahResource extends Resource
                 Tables\Filters\Filter::make('tidak_aktif_30_hari')
                     ->label('Tidak aktif 30 hari')
                     ->query(fn(Builder $query) => $query->whereDoesntHave('users', fn($u) => $u->where('last_login_at', '>=', now()->subDays(30)))),
+                Tables\Filters\Filter::make('profil_belum_lengkap')
+                    ->label('Profil belum lengkap')
+                    ->query(fn(Builder $query) => $query->profilBelumLengkap()),
             ])
             ->actions([
                 Tables\Actions\ViewAction::make(),
+                Tables\Actions\Action::make('whatsapp')
+                    ->label('Hubungi WhatsApp')
+                    ->icon('heroicon-o-chat-bubble-left-right')
+                    ->color('success')
+                    ->url(fn(Sekolah $record) => 'https://wa.me/' . \App\Support\NomorTelepon::normalisasi($record->kontak_wa)
+                        . '?text=' . rawurlencode('Halo, kami dari admin ' . config('app.name') . '. Terkait akun ' . $record->nama_sekolah . '.'))
+                    ->openUrlInNewTab()
+                    ->visible(fn(Sekolah $record) => \App\Support\NomorTelepon::normalisasi($record->kontak_wa) !== null),
             ])
             ->headerActions([
                 Tables\Actions\Action::make('ekspor')
@@ -159,6 +178,14 @@ class SekolahResource extends Resource
                 Infolists\Components\TextEntry::make('nama_pemerintah')->label('Pemerintah')->placeholder('-'),
                 Infolists\Components\TextEntry::make('nama_dinas')->label('Dinas')->placeholder('-'),
                 Infolists\Components\TextEntry::make('nama_korwil')->label('Korwil')->placeholder('-'),
+            ]),
+            Infolists\Components\Section::make('Kelengkapan Profil')->columns(2)->schema([
+                Infolists\Components\TextEntry::make('kelengkapan_persen')
+                    ->label('Terisi')
+                    ->state(fn(Sekolah $record) => $record->kelengkapan()['persen'] . '%'),
+                Infolists\Components\TextEntry::make('kelengkapan_kurang')
+                    ->label('Belum diisi')
+                    ->state(fn(Sekolah $record) => $record->kelengkapan()['lengkap'] ? 'Semua data wajib sudah terisi' : implode(', ', $record->kelengkapan()['kurang'])),
             ]),
             Infolists\Components\Section::make('Aktivitas & Langganan')->columns(4)->schema([
                 Infolists\Components\TextEntry::make('transaksi_count')->label('Pengeluaran barang'),

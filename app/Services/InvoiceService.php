@@ -118,10 +118,11 @@ class InvoiceService
             throw new LanggananException('Bukti transfer tidak bisa diunggah untuk invoice ini (sudah lewat jatuh tempo atau sudah diproses).');
         }
 
-        $pathBaru = $file->store('bukti-transfer', 'public');
+        $disk = config('langganan.bukti.disk');
+        $pathBaru = $file->store('bukti-transfer', $disk);
 
         if ($invoice->bukti_transfer) {
-            Storage::disk('public')->delete($invoice->bukti_transfer);
+            Storage::disk($disk)->delete($invoice->bukti_transfer);
         }
 
         $invoice->update([
@@ -130,6 +131,9 @@ class InvoiceService
             'dibayar_at' => now(),
             'catatan_admin' => null,
         ]);
+
+        // admin langsung diberi tahu lewat email (gagal kirim tidak menggagalkan upload)
+        $this->notifier->buktiDiunggah($invoice->fresh());
 
         return $invoice;
     }

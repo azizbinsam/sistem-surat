@@ -40,5 +40,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Fase 25: catat waktu login terakhir user untuk pelacakan di panel admin.
         Event::listen(Login::class, [CatatLoginTerakhir::class, 'catat']);
+
+        // Fase 32: di produksi, perintah yang MENGHAPUS database (migrate:fresh, migrate:refresh, migrate:reset,
+        // migrate:rollback, db:wipe) diblokir. Satu salah ketik di terminal server tidak lagi bisa menghapus semua data sekolah.
+        \Illuminate\Support\Facades\DB::prohibitDestructiveCommands($this->app->isProduction());
     }
 }

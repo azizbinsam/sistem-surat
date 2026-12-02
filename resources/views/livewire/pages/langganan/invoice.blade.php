@@ -4,7 +4,7 @@ use App\Exceptions\LanggananException;
 use App\Models\Invoice;
 use App\Models\RekeningDonasi;
 use App\Services\InvoiceService;
-use Illuminate\Support\Facades\Storage;
+use App\Support\KonfirmasiWhatsapp;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
@@ -65,14 +65,33 @@ new #[Layout('layouts.app')] class extends Component {
 
     public function with(): array
     {
+        $this->invoice->loadMissing('sekolah', 'items.tahunAnggaran');
+
         return [
             'rekening' => RekeningDonasi::orderBy('urutan')->get(),
-            'urlBukti' => $this->invoice->bukti_transfer ? Storage::disk('public')->url($this->invoice->bukti_transfer) : null,
+            // bukti ada di disk privat: dibuka lewat tautan bertanda tangan yang kedaluwarsa
+            'urlBukti' => $this->invoice->urlBukti(now()->addMinutes((int) config('langganan.bukti.tautan_sekolah_menit'))),
+            // tombol konfirmasi WhatsApp hanya relevan selama menunggu verifikasi admin
+            'urlWhatsapp' => $this->invoice->status === Invoice::MENUNGGU_VERIFIKASI ? KonfirmasiWhatsapp::url($this->invoice) : null,
         ];
     }
 }; ?>
 
-<div class="max-w-3xl">
+<div class="max-w-3xl" x-data="{
+    gambarBesar: '',
+    disalin: '',
+    salin(teks, kunci) {
+        const selesai = () => { this.disalin = kunci; setTimeout(() => { this.disalin = '' }, 2000); };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(teks).then(selesai);
+        } else {
+            const t = document.createElement('textarea');
+            t.value = teks; t.style.position = 'fixed'; t.style.opacity = '0';
+            document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t);
+            selesai();
+        }
+    }
+}">
     <a href="{{ route('langganan.index') }}" wire:navigate class="text-sm text-zinc-500 hover:text-emerald-600">← Kembali ke
         Langganan</a>
 
@@ -121,6 +140,14 @@ new #[Layout('layouts.app')] class extends Component {
             <div class="flex justify-between"><span>Kode unik</span><span>{{ $invoice->kode_unik }}</span></div>
             <div class="flex justify-between text-base font-bold text-zinc-900"><span>Total yang harus
                     ditransfer</span><span>Rp {{ number_format($invoice->total_bayar, 0, ',', '.') }}</span></div>
+            @if ($invoice->sedangBerjalan() || $invoice->status === \App\Models\Invoice::DITOLAK)
+                <div class="pt-2 text-right">
+                    <button type="button" data-teks="{{ $invoice->total_bayar }}" @click="salin($el.dataset.teks, 'nominal')"
+                        class="text-sm font-medium text-emerald-700 hover:underline">
+                        <span x-text="disalin === 'nominal' ? 'Nominal tersalin ✓' : 'Salin nominal'">Salin nominal</span>
+                    </button>
+                </div>
+            @endif
         </div>
         <p class="text-xs text-zinc-500 mt-3">Transfer <strong>tepat sesuai nominal di atas</strong> (termasuk kode unik)
             agar pembayaran mudah dicocokkan. Batas bayar: {{ $invoice->jatuh_tempo_at->format('d-m-Y H:i') }}.</p>
@@ -128,17 +155,39 @@ new #[Layout('layouts.app')] class extends Component {
 
     @if ($invoice->sedangBerjalan() || $invoice->status === \App\Models\Invoice::DITOLAK)
         <div class="bg-white rounded-xl border border-zinc-200 p-5 mb-4">
-            <h2 class="font-semibold text-zinc-900 mb-3">Rekening Tujuan</h2>
+            <h2 class="font-semibold text-zinc-900 mb-4">Cara Pembayaran</h2>
             @forelse ($rekening as $rek)
-                <div class="flex items-center gap-4 py-2 {{ !$loop->first ? 'border-t border-zinc-100' : '' }}">
+                <div class="{{ !$loop->first ? 'mt-8 pt-8 border-t border-zinc-100' : '' }}">
+                    {{-- Gambar (mis. QRIS) BESAR di atas, keterangan di bawahnya --}}
                     @if ($rek->foto)
-                        <img src="{{ asset('storage/' . $rek->foto) }}" alt="{{ $rek->nama_bank }}"
-                            class="w-16 h-16 object-cover rounded-lg border border-zinc-200">
+                        @php $urlGambar = asset('storage/' . $rek->foto); @endphp
+                        <div class="flex flex-col items-center">
+                            <button type="button" @click="gambarBesar = '{{ $urlGambar }}'" class="relative block w-full max-w-sm"
+                                aria-label="Perbesar gambar {{ $rek->nama_bank }}">
+                                <img src="{{ $urlGambar }}" alt="{{ $rek->nama_bank }}"
+                                    class="w-full rounded-xl border border-zinc-200 bg-white shadow-sm object-contain">
+                            </button>
+                            <div class="flex gap-5 mt-3 text-sm">
+                                <button type="button" @click="gambarBesar = '{{ $urlGambar }}'"
+                                    class="font-medium text-emerald-700 hover:underline">Perbesar</button>
+                                <a href="{{ $urlGambar }}" download class="font-medium text-emerald-700 hover:underline">Unduh
+                                    gambar</a>
+                            </div>
+                        </div>
                     @endif
-                    <div class="text-sm">
-                        <p class="font-semibold text-zinc-900">{{ $rek->nama_bank }}</p>
-                        <p class="text-zinc-700 text-base tracking-wide">{{ $rek->nomor_rekening }}</p>
-                        <p class="text-zinc-500">a.n. {{ $rek->atas_nama }}</p>
+                    <div class="text-center mt-4 text-sm">
+                        <p class="font-semibold text-zinc-900 text-base">{{ $rek->nama_bank }}</p>
+                        @if (filled($rek->nomor_rekening))
+                            <p class="text-zinc-700 text-lg tracking-wide mt-1">{{ $rek->nomor_rekening }}</p>
+                            <button type="button" data-teks="{{ $rek->nomor_rekening }}"
+                                @click="salin($el.dataset.teks, 'rek-{{ $rek->id }}')"
+                                class="text-xs font-medium text-emerald-700 hover:underline">
+                                <span x-text="disalin === 'rek-{{ $rek->id }}' ? 'Nomor tersalin ✓' : 'Salin nomor rekening'">Salin nomor rekening</span>
+                            </button>
+                        @endif
+                        @if (filled($rek->atas_nama))
+                            <p class="text-zinc-500">a.n. {{ $rek->atas_nama }}</p>
+                        @endif
                     </div>
                 </div>
             @empty
@@ -154,6 +203,17 @@ new #[Layout('layouts.app')] class extends Component {
             <a href="{{ $urlBukti }}" target="_blank" class="text-emerald-600 underline">Lihat bukti</a>
             @if ($invoice->dibayar_at)
                 <span class="text-zinc-500"> — diunggah {{ $invoice->dibayar_at->format('d-m-Y H:i') }}</span>
+            @endif
+
+            @if ($urlWhatsapp)
+                <div class="mt-4 pt-4 border-t border-zinc-100">
+                    <a href="{{ $urlWhatsapp }}" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-2 bg-green-600 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-green-500">
+                        Konfirmasi via WhatsApp
+                    </a>
+                    <p class="text-xs text-zinc-500 mt-2">Membuka WhatsApp dengan pesan yang sudah terisi (nama sekolah, nomor
+                        invoice, nominal, dan tautan bukti). Cukup tekan Kirim agar admin cepat memprosesnya.</p>
+                </div>
             @endif
         </div>
     @endif
@@ -191,6 +251,12 @@ new #[Layout('layouts.app')] class extends Component {
                 class="text-sm text-red-600 hover:underline">Batalkan invoice</button>
         </div>
     @endif
+
+    {{-- Lightbox gambar QRIS: klik di mana saja / tekan Esc untuk menutup --}}
+    <div x-show="gambarBesar" x-cloak x-transition.opacity @click="gambarBesar = ''" @keydown.escape.window="gambarBesar = ''"
+        style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/80 p-4">
+        <img :src="gambarBesar" alt="Gambar pembayaran diperbesar" class="max-h-full max-w-full rounded-lg bg-white">
+    </div>
 
     <x-loading-overlay target="kirimBukti" pesan="Sedang mengirim bukti transfer, mohon tunggu…" />
 </div>

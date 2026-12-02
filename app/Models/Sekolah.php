@@ -37,6 +37,51 @@ class Sekolah extends Model
      * Ini juga yang bikin test lama (yang langsung Sekolah::create() tanpa lewat alur
      * onboarding) tetap jalan tanpa perlu diubah satu-satu.
      */
+    /** Data profil yang dianggap wajib untuk dinilai "lengkap" (kunci kolom => label untuk pengguna). */
+    public const PROFIL_WAJIB = [
+        'nama_sekolah' => 'Nama sekolah',
+        'npsn' => 'NPSN',
+        'alamat' => 'Alamat',
+        'tempat' => 'Kota/kabupaten',
+        'kontak_wa' => 'WhatsApp',
+        'email' => 'Email sekolah',
+        'nama_pemerintah' => 'Pemerintah daerah',
+        'nama_dinas' => 'Dinas',
+    ];
+
+    /**
+     * Seberapa lengkap profil sekolah ini.
+     *
+     * @return array{persen:int, lengkap:bool, kurang:list<string>}
+     */
+    public function kelengkapan(): array
+    {
+        $kurang = [];
+        foreach (self::PROFIL_WAJIB as $kolom => $label) {
+            if (blank($this->{$kolom})) {
+                $kurang[] = $label;
+            }
+        }
+
+        $total = count(self::PROFIL_WAJIB);
+
+        return [
+            'persen' => (int) round(($total - count($kurang)) / $total * 100),
+            'lengkap' => $kurang === [],
+            'kurang' => $kurang,
+        ];
+    }
+
+    /** Sekolah yang minimal satu data wajibnya kosong (untuk filter di panel admin). */
+    public function scopeProfilBelumLengkap(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->where(function ($w) {
+            foreach (array_keys(self::PROFIL_WAJIB) as $kolom) {
+                $w->orWhereNull($kolom)->orWhere($kolom, '');
+            }
+        });
+    }
+
     protected static function booted(): void
     {
         static::created(function (self $sekolah) {

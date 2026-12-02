@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\URL;
 
 class Invoice extends Model
 {
@@ -48,6 +49,20 @@ class Invoice extends Model
     public function verifikator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diverifikasi_oleh');
+    }
+
+    /**
+     * Tautan bertanda tangan (signed URL) ke bukti transfer. Bukti disimpan di disk privat; tautan ini adalah
+     * satu-satunya jalan membukanya, dan otomatis mati setelah $berlakuSampai. Tanda tangan dibuat dari APP_KEY,
+     * jadi tidak bisa dipalsukan atau diperpanjang oleh pihak lain.
+     */
+    public function urlBukti(\DateTimeInterface $berlakuSampai): ?string
+    {
+        if (!$this->bukti_transfer) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute('bukti.invoice', $berlakuSampai, ['invoice' => $this->id]);
     }
 
     public function sedangBerjalan(): bool

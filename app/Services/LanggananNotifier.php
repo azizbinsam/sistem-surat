@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\NotifikasiLanggananMail;
 use App\Models\Invoice;
 use App\Models\Sekolah;
+use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -89,6 +90,36 @@ class LanggananNotifier
                 'langgananUrl' => route('langganan.index'),
             ],
         ));
+    }
+
+    /** Email instan ke semua admin: ada bukti transfer baru yang perlu diverifikasi. */
+    public function buktiDiunggah(Invoice $invoice): int
+    {
+        $invoice->loadMissing('sekolah', 'items.tahunAnggaran');
+
+        $terkirim = 0;
+
+        foreach (User::where('role', 'admin')->whereNotNull('email')->pluck('email')->unique() as $email) {
+            try {
+                Mail::to($email)->send(new NotifikasiLanggananMail(
+                    'Bukti transfer baru: ' . $invoice->nomor . ' — ' . ($invoice->sekolah->nama_sekolah ?? '-'),
+                    'bukti-diunggah',
+                    [
+                        'nomorInvoice' => $invoice->nomor,
+                        'namaSekolah' => $invoice->sekolah->nama_sekolah ?? '-',
+                        'daftarTriwulan' => \App\Support\KonfirmasiWhatsapp::pembelian($invoice),
+                        'totalBayar' => number_format($invoice->total_bayar, 0, ',', '.'),
+                        'buktiUrl' => $invoice->urlBukti(now()->addDays(3)),
+                        'adminUrl' => url('/admin/invoices'),
+                    ],
+                ));
+                $terkirim++;
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $terkirim;
     }
 
     /**

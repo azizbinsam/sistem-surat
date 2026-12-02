@@ -36,6 +36,8 @@ class NpsnUnikDanTopbarTest extends TestCase
             ->set('nama_dinas', 'B')
             ->set('alamat', 'C')
             ->set('tempat', 'D')
+            ->set('kontak_wa', '081234567890')
+            ->set('email', 'sekolah@contoh.id')
             ->call('simpan')
             ->assertHasErrors(['npsn' => 'unique']);
 
@@ -68,6 +70,8 @@ class NpsnUnikDanTopbarTest extends TestCase
             ->set('nama_dinas', 'B')
             ->set('alamat', 'C')
             ->set('tempat', 'D')
+            ->set('kontak_wa', '081234567890')
+            ->set('email', 'sekolah@contoh.id')
             ->call('simpan')
             ->assertHasNoErrors();
 
@@ -87,6 +91,8 @@ class NpsnUnikDanTopbarTest extends TestCase
             ->set('nama_dinas', 'B')
             ->set('alamat', 'C')
             ->set('tempat', 'D')
+            ->set('kontak_wa', '081234567890')
+            ->set('email', 'sekolah@contoh.id')
             ->call('simpan')
             ->assertHasNoErrors();
 
@@ -289,6 +295,8 @@ class NpsnUnikDanTopbarTest extends TestCase
             ->set('nama_dinas', 'B')
             ->set('alamat', 'C')
             ->set('tempat', 'D')
+            ->set('kontak_wa', '081234567890')
+            ->set('email', 'sekolah@contoh.id')
             ->call('simpan');
 
         $this->assertDatabaseHas('sekolah', ['nama_sekolah' => 'SDN Contoh', 'kode_sekolah' => 'SDNCONTOH']);

@@ -5,6 +5,11 @@ use Livewire\Volt\Volt;
 
 Route::get('/', \App\Http\Controllers\LandingController::class)->name('welcome');
 
+// Bukti transfer (disk privat) — hanya lewat tautan bertanda tangan yang belum kedaluwarsa (lihat Invoice::urlBukti()).
+Route::get('bukti-transfer/{invoice}', \App\Http\Controllers\BuktiTransferController::class)
+    ->middleware('signed')
+    ->name('bukti.invoice');
+
 Route::middleware(['auth'])->group(function () {
     // TIDAK dikasih middleware('verified') dengan sengaja — sekolah harus tetap
     // bisa login & pakai dashboard walau emailnya belum diverifikasi. Status

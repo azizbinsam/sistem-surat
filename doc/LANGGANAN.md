@@ -84,6 +84,13 @@ Hak dianggap **aktif** bila: `status = 'aktif'` DAN (`berlaku_sampai` kosong ATA
 7. Admin memeriksa dan klik **Setujui** (target maksimal 1×24 jam kerja). Sistem membuat hak triwulan (aktif), mengirim email, dan membuat **kwitansi PDF** (dompdf dipertahankan khusus untuk ini).
 8. Sekolah kembali Generate. Setelah **sudah di-generate**, tombol **Unduh Word** aktif di menu aksi baris. Bulk: **Unduh Word (ZIP)**.
 
+### Pembayaran (QRIS), bukti, dan konfirmasi WhatsApp
+
+- **Gambar QRIS** diunggah di menu admin *Keuangan → Rekening Pembayaran* (kolom nomor rekening dan atas nama boleh kosong; rekening bank biasa bisa ditambahkan kapan saja). Di halaman invoice, gambar tampil **besar di atas** dengan keterangan di bawahnya, plus tombol **Perbesar** (lightbox), **Unduh gambar**, **Salin nomor rekening** (bila ada), dan **Salin nominal** (angka polos tanpa titik, karena QRIS statis biasanya mengharuskan nominal diketik persis termasuk kode unik).
+- **Bukti transfer disimpan di disk privat** (`storage/app/private`), tidak bisa dibuka lewat `/storage`. Satu-satunya jalan adalah rute `bukti-transfer/{invoice}` yang dilindungi middleware `signed`: tautan bertanda tangan (dari `APP_KEY`) yang kedaluwarsa — 14 hari untuk tautan di pesan WhatsApp, 6 jam untuk tombol di panel admin, 60 menit untuk halaman sekolah (`config('langganan.bukti')`). Tautan tidak bisa dipalsukan, diperpanjang, atau dipakai untuk invoice lain.
+- **Konfirmasi via WhatsApp:** setelah bukti diunggah, halaman invoice menampilkan tombol yang membuka WhatsApp admin dengan pesan terisi; tombol yang sama ada di riwayat invoice untuk status *menunggu verifikasi*. Nomor admin diatur lewat `.env` (`LANGGANAN_WHATSAPP`, format bebas, otomatis diubah ke `62…`); bila kosong/tidak valid tombol disembunyikan. Isi pesan: nama sekolah, nomor invoice, tanggal transaksi (tanggal bukti diunggah), pembelian (`TW4 2026` / `TW1, TW2 2027` / `Tahunan 2027` bila keempat triwulan), total transfer, dan tautan bukti. Tombol hanya jalan pintas pemberitahuan — verifikasi tetap dilakukan admin di panel.
+- **Email instan ke admin** saat bukti diunggah (nama sekolah, invoice, nominal, tautan bukti 3 hari), selain email pengingat harian untuk invoice yang menggantung lebih dari 24 jam. Gagal kirim email tidak menggagalkan upload.
+
 ### Status invoice
 
 `menunggu_pembayaran` → `menunggu_verifikasi` → `lunas` | `ditolak` (admin menulis alasan; sekolah bisa upload ulang). Tambahan: `kedaluwarsa` (lewat batas bayar tanpa bukti) dan `dibatalkan` (oleh sekolah).
@@ -142,6 +149,20 @@ Database sekolah lama hilang, sehingga **semua sekolah mendaftar ulang** (tidak 
 - Tahun Anggaran 2027 dibuka admin lewat *Sistem → Kelola Tahun Anggaran* sebelum sekolah membutuhkannya.
 
 Sekolah mengatur **nomor urut terakhir** di Pengaturan Sekolah, sehingga yang mulai di tengah tahun bisa melanjutkan penomoran surat yang sudah ada.
+
+### Registrasi sekolah (wizard 3 langkah)
+
+Halaman `lengkapi-profil` dirombak menjadi wizard supaya data sekolah selalu lengkap sejak awal (sebelumnya kontak tidak ditanyakan sama sekali, sehingga banyak sekolah tanpa WhatsApp/email):
+
+1. **Data sekolah:** nama, NPSN (wajib **8 digit angka** dan unik), kode sekolah, alamat, kota/kabupaten.
+2. **Kontak:** **WhatsApp wajib** (format bebas, disimpan sebagai `62…`) dan **email sekolah wajib**.
+3. **Pengaturan surat:** pemerintah daerah, dinas, korwil (opsional), dan **nomor urut surat terakhir** — sekolah yang mulai di tengah tahun mengisi nomor terakhir yang sudah terbit (mis. 40 → surat pertama aplikasi bernomor 41); baru mulai = 0. Nilainya disimpan di Tahun Anggaran awal sekolah dan bisa diubah di Pengaturan Sekolah.
+
+"Lanjut" memvalidasi langkah yang tampil; "Simpan" memvalidasi ketiganya berurutan dan melompat ke langkah pertama yang bermasalah. Pengaturan Sekolah memvalidasi format WhatsApp dan menyimpannya dalam format yang sama (kolom kontak di sana tetap opsional agar sekolah tidak terkunci).
+
+**Pantauan admin:** kolom **Profil** (persen kelengkapan + tooltip data yang kosong), filter **Profil belum lengkap**, kolom WhatsApp terlihat secara bawaan, dan aksi **Hubungi WhatsApp** (membuka wa.me dengan sapaan). Data wajib profil: nama, NPSN, alamat, kota, WhatsApp, email, pemerintah daerah, dinas (`Sekolah::PROFIL_WAJIB`).
+
+**Pengingat registrasi:** pengguna yang sudah mendaftar (email terverifikasi) tapi belum menyelesaikan wizard menerima email tepat **2 dan 6 hari** setelah mendaftar (`sekolah:ingatkan-onboarding`, terjadwal 09:00).
 
 ## 9. Email & Pengingat Otomatis
 

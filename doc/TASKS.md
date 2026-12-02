@@ -374,19 +374,29 @@ Cara pakai: kerjakan **satu fase per sesi**, jalankan `php artisan test` sebelum
 - [ ] Test `Fase28AturanHargaTest`
 
 ### 29 — Menu Langganan: QRIS & Konfirmasi WhatsApp
-- [ ] Gambar QRIS besar di atas, keterangan di bawah; perbesar, unduh, salin nominal, salin nomor rekening
-- [ ] Tombol konfirmasi WhatsApp (nomor dari `.env` `LANGGANAN_WHATSAPP`) setelah upload bukti dan di riwayat invoice berstatus menunggu verifikasi
-- [ ] Tautan bukti transfer bertanda tangan (signed URL) dan email instan ke admin saat bukti diunggah
+- [ ] Gambar QRIS besar di atas, keterangan di bawah; perbesar (lightbox), unduh, salin nominal, salin nomor rekening
+- [ ] Rekening Pembayaran: nomor rekening dan atas nama boleh kosong (entri QRIS saja); label admin diperbarui
+- [ ] Tombol konfirmasi WhatsApp (`LANGGANAN_WHATSAPP`) setelah upload bukti dan di riwayat invoice berstatus menunggu verifikasi (`App\Support\KonfirmasiWhatsapp`)
+- [ ] Bukti transfer di disk privat + tautan bertanda tangan (`bukti.invoice`); tombol Lihat Bukti admin memakai tautan bertanda tangan
+- [ ] Email instan ke admin saat bukti diunggah
+- [ ] Test `Fase29LanggananUiTest`; test Fase 24 disesuaikan ke disk privat
 
 ### 30 — Registrasi Ulang yang Rapi
-- [ ] Wizard 3 langkah (data sekolah, kontak, pengaturan surat + nomor urut terakhir); WhatsApp dan email wajib, nomor WA dinormalisasi
-- [ ] Indikator kelengkapan profil; admin: kolom kelengkapan, filter, tombol WhatsApp, pengingat email otomatis
+- [ ] Wizard registrasi 3 langkah (data sekolah, kontak, pengaturan surat + nomor urut terakhir); NPSN 8 digit; WhatsApp & email wajib; nomor WA dinormalisasi (`App\Support\NomorTelepon`)
+- [ ] `Sekolah::kelengkapan()` + scope `profilBelumLengkap`; Pengaturan Sekolah memvalidasi & menormalkan WhatsApp
+- [ ] Admin: kolom Profil, filter profil belum lengkap, aksi Hubungi WhatsApp, kelengkapan di halaman detail
+- [ ] Pengingat registrasi belum selesai (2 & 6 hari) — `sekolah:ingatkan-onboarding`
+- [ ] Test `Fase30OnboardingTest`; test onboarding lama disesuaikan
 
 ### 31 — Dashboard Sekolah Baru
 - [ ] 4 kartu dengan keterangan kecil, kartu Nomor Surat Terakhir & Langganan, donat Draft vs Selesai, Surat Terakhir, checklist, aksi cepat; hapus stok menipis, tren, top 5, "Dukung Kami"
 
 ### 32 — Panduan Peluncuran Ulang & Backup
-- [ ] Runbook (migrate, seeder admin, rekening/QRIS, pengaturan aplikasi, video tutorial, Tahun Anggaran 2027); backup harian DB + `storage/app/public` ke luar server
+- [ ] `doc/PELUNCURAN.md`: `.env` produksi (timezone, locale, SMTP), langkah pasang, data awal admin, cron, backup & pemulihan, uji menyeluruh, draf pengumuman, tabel masalah umum
+- [ ] Backup otomatis `sistem:backup` (dump DB + arsip unggahan/bukti, retensi, salinan remote opsional, email peringatan bila gagal), terjadwal 02:30
+- [ ] Pengaman produksi: `DB::prohibitDestructiveCommands` memblokir `migrate:fresh`/`refresh`/`reset`/`rollback` dan `db:wipe` saat `APP_ENV=production`
+- [ ] `.env.example`: variabel backup dan akun admin awal
+- [ ] Test `Fase32BackupTest`
 
 ### 33 — Landing Page dari Desain Figma / HTML buatan sendiri
 - [ ] Sinkronkan HTML ke Blade, teks konten (FAQ, harga) disesuaikan dengan versi sistem

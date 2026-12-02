@@ -127,7 +127,7 @@ new #[Layout('layouts.app')] class extends Component {
             'hargaTahunan' => $akses->hargaTahunan(),
             'sisaKuota' => $akses->kuotaPercobaanSisa($sekolah),
             'kuotaTotal' => (int) config('langganan.kuota_percobaan'),
-            'daftarInvoice' => Invoice::where('sekolah_id', $sekolah->id)->latest()->limit(10)->get(),
+            'daftarInvoice' => Invoice::where('sekolah_id', $sekolah->id)->with('sekolah', 'items.tahunAnggaran')->latest()->limit(10)->get(),
         ];
     }
 }; ?>
@@ -246,6 +246,10 @@ new #[Layout('layouts.app')] class extends Component {
                         <td class="px-4 py-3 text-sm text-right">
                             <a href="{{ route('langganan.invoice', $inv) }}" wire:navigate
                                 class="text-emerald-600 hover:underline font-medium">Buka</a>
+                            @if ($inv->status === \App\Models\Invoice::MENUNGGU_VERIFIKASI && ($urlWa = \App\Support\KonfirmasiWhatsapp::url($inv)))
+                                <a href="{{ $urlWa }}" target="_blank" rel="noopener noreferrer"
+                                    class="ml-3 text-green-700 hover:underline font-medium">Konfirmasi WhatsApp</a>
+                            @endif
                         </td>
                     </tr>
                 @empty

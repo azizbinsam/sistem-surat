@@ -398,7 +398,7 @@ class Fase24LanggananTest extends TestCase
 
     public function test_upload_bukti_mengubah_status_dan_menyimpan_file(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $invoice = $this->service()->buatInvoice($this->sekolah, $this->ta, [1]);
 
         $this->service()->uploadBukti($invoice, UploadedFile::fake()->image('bukti.jpg'));
@@ -406,12 +406,12 @@ class Fase24LanggananTest extends TestCase
         $invoice->refresh();
         $this->assertSame(Invoice::MENUNGGU_VERIFIKASI, $invoice->status);
         $this->assertNotNull($invoice->dibayar_at);
-        Storage::disk('public')->assertExists($invoice->bukti_transfer);
+        Storage::disk('local')->assertExists($invoice->bukti_transfer);
     }
 
     public function test_upload_bukti_ditolak_untuk_invoice_kedaluwarsa(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $invoice = $this->service()->buatInvoice($this->sekolah, $this->ta, [1]);
         $invoice->update(['jatuh_tempo_at' => now()->subHour()]);
 
@@ -467,7 +467,7 @@ class Fase24LanggananTest extends TestCase
 
     public function test_tolak_menyimpan_alasan_dan_memperpanjang_jatuh_tempo_lalu_boleh_upload_ulang(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $invoice = $this->service()->buatInvoice($this->sekolah, $this->ta, [1]);
         $this->service()->uploadBukti($invoice, UploadedFile::fake()->image('salah.jpg'));
         $invoice->update(['jatuh_tempo_at' => now()->subDay()]); // sudah lewat jatuh tempo
@@ -485,7 +485,7 @@ class Fase24LanggananTest extends TestCase
 
     public function test_kedaluwarsakan_hanya_menyentuh_invoice_menunggu_pembayaran_yang_lewat_jatuh_tempo(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $lewat = $this->service()->buatInvoice($this->sekolah, $this->ta, [1]);
         $lewat->update(['jatuh_tempo_at' => now()->subHour()]);
 
@@ -572,7 +572,7 @@ class Fase24LanggananTest extends TestCase
 
     public function test_kirim_bukti_dari_halaman_invoice(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $invoice = $this->service()->buatInvoice($this->sekolah, $this->ta, [1]);
 
         Volt::actingAs($this->user)->test('pages.langganan.invoice', ['invoice' => $invoice])
@@ -585,7 +585,7 @@ class Fase24LanggananTest extends TestCase
 
     public function test_kirim_bukti_menolak_tipe_file_yang_salah(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $invoice = $this->service()->buatInvoice($this->sekolah, $this->ta, [1]);
 
         Volt::actingAs($this->user)->test('pages.langganan.invoice', ['invoice' => $invoice])

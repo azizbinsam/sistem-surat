@@ -12,7 +12,6 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Daftar invoice + aksi Setujui / Tolak (doc/LANGGANAN.md §5, §10).
@@ -68,7 +67,7 @@ class InvoiceResource extends Resource
             ->label('Lihat Bukti')
             ->icon('heroicon-o-photo')
             ->color('gray')
-            ->url(fn(Invoice $record) => $record->bukti_transfer ? Storage::disk('public')->url($record->bukti_transfer) : null)
+            ->url(fn(Invoice $record) => $record->urlBukti(now()->addHours((int) config('langganan.bukti.tautan_admin_jam'))))
             ->openUrlInNewTab()
             ->visible(fn(Invoice $record) => filled($record->bukti_transfer));
     }

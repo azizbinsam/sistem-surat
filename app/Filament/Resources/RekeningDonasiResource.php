@@ -31,20 +31,22 @@ class RekeningDonasiResource extends Resource
     {
         return $form->schema([
             Forms\Components\TextInput::make('nama_bank')
+                ->label('Nama (bank / QRIS)')
                 ->required()
                 ->maxLength(255)
-                ->placeholder('BCA, Mandiri, BRI, dst'),
+                ->placeholder('QRIS, BCA, Mandiri, BRI, dst'),
 
             Forms\Components\TextInput::make('nomor_rekening')
-                ->required()
+                ->helperText('Kosongkan bila entri ini hanya berupa gambar QRIS.')
                 ->maxLength(50),
 
             Forms\Components\TextInput::make('atas_nama')
-                ->required()
+                ->helperText('Kosongkan bila tidak perlu ditampilkan.')
                 ->maxLength(255),
 
             Forms\Components\FileUpload::make('foto')
-                ->label('Foto Buku Rekening / QRIS')
+                ->label('Gambar QRIS / foto rekening')
+                ->helperText('Tampil BESAR di halaman invoice sekolah. Pakai gambar yang tajam (disarankan persegi, minimal 800 px).')
                 ->image()
                 ->directory('rekening-donasi')
                 ->disk('public'),

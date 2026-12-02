@@ -184,7 +184,7 @@ class Fase24BNotifikasiTest extends TestCase
     public function test_pengingat_admin_untuk_invoice_menggantung_lebih_dari_24_jam(): void
     {
         Mail::fake();
-        Storage::fake('public');
+        Storage::fake('local');
 
         $lama = $this->service()->buatInvoice($this->sekolah, $this->ta, [1]);
         $this->service()->uploadBukti($lama, UploadedFile::fake()->image('a.jpg'));
@@ -207,9 +207,10 @@ class Fase24BNotifikasiTest extends TestCase
     public function test_tidak_ada_pengingat_admin_kalau_semua_invoice_masih_baru(): void
     {
         Mail::fake();
-        Storage::fake('public');
+        Storage::fake('local');
         $invoice = $this->service()->buatInvoice($this->sekolah, $this->ta, [1]);
         $this->service()->uploadBukti($invoice, UploadedFile::fake()->image('a.jpg'));
+        Mail::fake(); // upload sendiri sudah mengirim email instan ke admin (Fase 29); yang diuji di sini hanya pengingat harian
 
         $this->artisan('langganan:kirim-pengingat')->assertSuccessful();
 

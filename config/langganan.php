@@ -33,6 +33,19 @@ return [
     'kode_unik_min' => 1,
     'kode_unik_max' => 999,
 
+    // Nomor WhatsApp admin untuk tombol "Konfirmasi via WhatsApp" setelah sekolah mengunggah bukti.
+    // Tulis di .env (LANGGANAN_WHATSAPP); format bebas (0851…, +62 851…, 62851…) — dinormalisasi otomatis.
+    'whatsapp' => env('LANGGANAN_WHATSAPP', '085156632609'),
+
+    // Bukti transfer disimpan di disk PRIVAT (tidak bisa dibuka lewat /storage) dan hanya bisa dilihat lewat
+    // tautan bertanda tangan yang kedaluwarsa. Lama berlaku tautan menurut tujuannya:
+    'bukti' => [
+        'disk' => 'local',
+        'tautan_wa_hari' => 14,        // tautan di pesan WhatsApp ke admin
+        'tautan_admin_jam' => 6,       // tombol "Lihat Bukti" di panel admin
+        'tautan_sekolah_menit' => 60,  // tautan "Lihat bukti" di halaman invoice sekolah
+    ],
+
     // Identitas penerbit di kwitansi PDF.
     'penerbit' => [
         'nama' => env('LANGGANAN_PENERBIT_NAMA', 'Delix Studio'),

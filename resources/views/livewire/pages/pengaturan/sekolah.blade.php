@@ -105,7 +105,11 @@ new #[Layout('layouts.app')] class extends Component {
                 'nama_korwil' => ['nullable', 'string', 'max:255'],
                 'alamat' => ['required', 'string'],
                 'tempat' => ['required', 'string', 'max:100'],
-                'kontak_wa' => ['nullable', 'string', 'max:30'],
+                'kontak_wa' => ['nullable', 'string', 'max:30', function (string $attribute, mixed $value, \Closure $fail) {
+                    if (\App\Support\NomorTelepon::normalisasi($value) === null) {
+                        $fail('Nomor WhatsApp tidak valid. Contoh: 081234567890.');
+                    }
+                }],
                 'email' => ['nullable', 'email', 'max:255'],
                 'jabatan_resmi_sppb' => ['required', 'string', 'max:255'],
                 'kode_klasifikasi_surat' => ['required', 'string', 'max:50'],
@@ -123,6 +127,12 @@ new #[Layout('layouts.app')] class extends Component {
         // nentuin nilai final, kadang hasil akhirnya nggak ke-uppercase).
         $validated['kode_sekolah'] = strtoupper($validated['kode_sekolah']);
         $this->kode_sekolah = $validated['kode_sekolah'];
+
+        // nomor WhatsApp disimpan dalam format internasional (62…) supaya tautan wa.me selalu benar
+        if (filled($validated['kontak_wa'] ?? null)) {
+            $validated['kontak_wa'] = \App\Support\NomorTelepon::normalisasi($validated['kontak_wa']);
+            $this->kontak_wa = $validated['kontak_wa'];
+        }
 
         if ($this->logo_sekolah_baru) {
             if ($this->sekolah->logo_sekolah) {
