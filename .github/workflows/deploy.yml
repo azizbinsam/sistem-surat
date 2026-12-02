@@ -1,0 +1,48 @@
+name: Deploy ke VPS
+
+# Setiap push ke main -> server otomatis diperbarui.
+# Juga bisa dijalankan manual: tab Actions -> "Deploy ke VPS" -> Run workflow.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Hanya satu deploy berjalan pada satu waktu; deploy berikutnya menunggu, tidak membatalkan yang sedang jalan.
+concurrency:
+  group: deploy-produksi
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Saklar: deploy baru aktif setelah Anda membuat variabel repositori DEPLOY_AKTIF = true
+    # (Settings -> Secrets and variables -> Actions -> Variables). Sebelum itu job ini dilewati, bukan gagal.
+    if: ${{ vars.DEPLOY_AKTIF == 'true' }}
+    steps:
+      - name: Siapkan kunci SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Sidik jari server dikunci dari secret (bukan ssh-keyscan tiap kali) supaya tidak bisa dibajak di tengah jalan.
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Jalankan deploy di server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          # Di server, kunci ini dibatasi (command=...) hanya untuk menjalankan deploy/deploy.sh;
+          # kata "deploy" di bawah hanya penanda, isinya diabaikan server.
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-22}" \
+              -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              "$SSH_USER@$SSH_HOST" deploy

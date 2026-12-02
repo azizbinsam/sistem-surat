@@ -21,3 +21,5 @@ yarn-error.log
 /storage/app/generated/*
 !/storage/app/generated/.gitkeep
 /storage/app/livewire-tmp
+
+/public/build
