@@ -344,6 +344,11 @@ new #[Layout('layouts.app')] class extends Component {
                 </p>
 
                 <p class="mt-1.5">
+                    Data Master Barang dapat di ambil dari aplikasi SIAP - Pengeluaran Barang -
+                    <strong class="text-zinc-800">Laporan L.3.4</strong>.
+                </p>
+
+                <p class="mt-1.5">
                     Satu Nomor Referensi dapat muncul pada beberapa baris untuk item berbeda
                     dan akan otomatis digabung menjadi satu draft transaksi.
                 </p>

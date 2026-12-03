@@ -81,6 +81,11 @@ new #[Layout('layouts.app')] class extends Component {
                 Kategori dan Spesifikasi Default bersifat opsional.
             </p>
 
+            <p class="mt-1.5">
+                Data Master Barang dapat di ambil dari aplikasi SIAP - Penerimaan Barang -
+                <strong class="text-zinc-800">Laporan L.2.5</strong>.
+            </p>
+
             <a href="{{ route('master-barang.template') }}"
                 class="inline-flex items-center gap-1.5 mt-2 text-emerald-700 font-medium hover:text-emerald-800 hover:underline">
 
