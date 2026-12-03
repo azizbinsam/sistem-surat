@@ -117,7 +117,7 @@ class Fase33ErrorPagesTest extends TestCase
 
         $respons->assertStatus(500)
             ->assertSee('Terjadi kesalahan di server')
-            ->assertSee('Sistem Surat');
+            ->assertSee('Surat Kita');
     }
 
     public function test_permintaan_json_tetap_dijawab_json_bukan_html(): void

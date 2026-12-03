@@ -18,7 +18,7 @@
 @php
     // Satu pembacaan; false pada argumen ketiga = jangan laporkan kegagalan ini (sudah pasti terjadi saat DB mati).
     $pengaturan = rescue(fn() => \App\Models\AppSettings::current(), null, false);
-    $namaApp = $pengaturan?->nama_aplikasi ?: 'Sistem Surat';
+    $namaApp = $pengaturan?->nama_aplikasi ?: 'Surat Kita';
     $logoApp = $pengaturan?->logo_aplikasi;
     $nomorWa = rescue(fn() => \App\Support\NomorTelepon::normalisasi(config('langganan.whatsapp')), null, false);
 @endphp
@@ -28,9 +28,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="robots" content="noindex">
-    <meta name="theme-color" content="#059669">
     <title>@yield('kode') — @yield('judul') | {{ $namaApp }}</title>
+    @include('partials.head-meta', ['namaSitus' => $namaApp, 'judul' => $namaApp, 'noindex' => true])
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
 </head>
 
@@ -43,6 +42,11 @@
                         <img class="brand-logo" src="{{ \Illuminate\Support\Facades\Storage::url($logoApp) }}"
                             alt="{{ $namaApp }}">
                     @else
+                        <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+                                <path d="M14 3v6h6M9 14h6M9 18h6" />
+                            </svg></span>
                         {{ $namaApp }}
                     @endif
                 </a>
@@ -65,8 +69,7 @@
                 </div>
 
                 @if (trim($__env->yieldContent('bantuan')) !== '' && $nomorWa)
-                    <p class="err-hint">Butuh bantuan? <a href="https://wa.me/{{ $nomorWa }}"
-                            rel="noopener">Hubungi
+                    <p class="err-hint">Butuh bantuan? <a href="https://wa.me/{{ $nomorWa }}" rel="noopener">Hubungi
                             admin via WhatsApp</a>.</p>
                 @endif
             </div>

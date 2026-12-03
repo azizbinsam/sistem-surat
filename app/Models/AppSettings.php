@@ -19,6 +19,6 @@ class AppSettings extends Model
 
     public static function current(): self
     {
-        return static::query()->firstOrCreate([], ['nama_aplikasi' => 'Sistem Surat']);
+        return static::query()->firstOrCreate([], ['nama_aplikasi' => 'Surat Kita']);
     }
 }
