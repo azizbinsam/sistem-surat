@@ -32,7 +32,7 @@
         {{-- panel kanan, form --}}
         <div class="flex-1 flex items-center justify-center p-6 bg-zinc-50">
             <div class="w-full max-w-sm">
-                <div class="lg:hidden mb-8 text-center">
+                <div class="lg:hidden mb-8 flex justify-center">
                     <x-app-logo class="font-bold text-xl text-zinc-900" />
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-zinc-100 p-8">
