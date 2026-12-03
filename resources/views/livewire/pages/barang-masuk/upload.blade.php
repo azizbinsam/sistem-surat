@@ -253,7 +253,7 @@ new #[Layout('layouts.app')] class extends Component {
                 </p>
                 
                 <p class="mt-1.5">
-                    Data Master Barang dapat di ambil dari aplikasi SIAP - Penerimaan Barang -
+                    Data Penerimaan barang dapat di ambil dari aplikasi SIAP - Penerimaan Barang -
                     <strong class="text-zinc-800">Laporan L.2.1</strong>.
                 </p>
                 <a href="{{ route('barang-masuk.template') }}"
