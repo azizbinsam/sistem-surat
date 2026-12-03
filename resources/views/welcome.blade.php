@@ -21,7 +21,7 @@
         {{-- PENGUMUMAN: teks gratis dibentuk dari config('langganan.gratis'), bukan ditulis tangan --}}
         <div class="announcement">
             @if ($gratis['tampil'])
-                🎉 Gratis untuk {{ $gratis['rentang'] }}
+                🎉 Gratis untuk {{ $gratis['rentang'] }} | Sekolah yang sudah daftar sebelumnya diharapkan daftar ulang.
             @else
                 🎉 Coba gratis: {{ config('langganan.kuota_percobaan') }} generate surat tanpa biaya
             @endif
