@@ -1,3 +1,11 @@
+@php
+    // Satu pembacaan; false pada argumen ketiga = jangan laporkan kegagalan ini (sudah pasti terjadi saat DB mati).
+    $pengaturan = rescue(fn() => \App\Models\AppSettings::current(), null, false);
+    $namaApp = $pengaturan?->nama_aplikasi ?: 'Surat Kita';
+    $logoApp = $pengaturan?->logo_aplikasi;
+    $nomorWa = rescue(fn() => \App\Support\NomorTelepon::normalisasi(config('langganan.whatsapp')), null, false);
+@endphp
+
 <!DOCTYPE html>
 <html lang="id">
 
@@ -5,7 +13,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#059669">
-    <title>{{ $app->nama_aplikasi }} — Generate Surat NPB/SPB/SPPB Otomatis</title>
+    <title>{{ $namaApp }} — Generate Surat NPB/SPB/SPPB Otomatis</title>
     @include('partials.head-meta', ['namaSitus' => $namaApp, 'judul' => $namaApp, 'noindex' => true])
 
     {{-- Tailwind tetap dimuat karena komponen <x-banner-slider> memakainya. --}}
@@ -52,18 +60,21 @@
             <section class="hero">
                 <div class="wrap hero-grid">
                     <div>
-                        <div class="eyebrow"><span class="eyebrow-dot"></span> Administrasi persediaan sekolah lebih praktis
+                        <div class="eyebrow"><span class="eyebrow-dot"></span> Administrasi persediaan sekolah lebih
+                            praktis
                         </div>
                         <h1>Urus Persediaan &amp; Surat Sekolah,<br><span>Bukan Ketikan Berulang.</span></h1>
                         <p class="hero-copy">Upload data barang masuk &amp; permintaan dari Excel, sistem urus sisanya —
-                            hitung sisa persediaan, nomor surat, sampai jadi dokumen NPB, SPB, dan SPPB siap tanda tangan.
+                            hitung sisa persediaan, nomor surat, sampai jadi dokumen NPB, SPB, dan SPPB siap tanda
+                            tangan.
                         </p>
                         <div class="hero-actions">
                             <a class="btn btn-primary" href="{{ route('register') }}">Mulai Coba Gratis <span
                                     aria-hidden="true">→</span></a>
                             <a class="btn btn-outline" href="#fitur">Lihat Fitur</a>
                         </div>
-                        <p class="microcopy">Sekolah baru dapat <strong>{{ config('langganan.kuota_percobaan') }} generate
+                        <p class="microcopy">Sekolah baru dapat <strong>{{ config('langganan.kuota_percobaan') }}
+                                generate
                                 surat gratis</strong> untuk mencoba. Tanpa kartu kredit.</p>
                     </div>
 
@@ -76,27 +87,35 @@
                                 <span class="dash-pill">Contoh tampilan</span>
                             </div>
                             <div class="dash-stats">
-                                <div class="stat"><small>Total Jenis Barang</small><strong>128</strong><em>↑ Data tercatat</em>
+                                <div class="stat"><small>Total Jenis Barang</small><strong>128</strong><em>↑ Data
+                                        tercatat</em>
                                 </div>
-                                <div class="stat"><small>Transaksi Masuk</small><strong>46</strong><em>Periode berjalan</em>
+                                <div class="stat"><small>Transaksi Masuk</small><strong>46</strong><em>Periode
+                                        berjalan</em>
                                 </div>
-                                <div class="stat"><small>Surat Dibuat</small><strong>32</strong><em>NPB · SPB · SPPB</em>
+                                <div class="stat"><small>Surat Dibuat</small><strong>32</strong><em>NPB · SPB ·
+                                        SPPB</em>
                                 </div>
                             </div>
                             <div class="dash-section-title">Ringkasan stok barang</div>
-                            <div class="mock-row head"><span>NAMA BARANG</span><span>MASUK</span><span>SISA STOK</span></div>
+                            <div class="mock-row head"><span>NAMA BARANG</span><span>MASUK</span><span>SISA STOK</span>
+                            </div>
                             <div class="mock-row"><b>Kertas HVS A4</b><span>120 rim</span><b>48 rim</b></div>
                             <div class="mock-row"><b>Tinta Printer</b><span>24 unit</span><b>9 unit</b></div>
                             <div class="mock-row"><b>Buku Tulis</b><span>300 pcs</span><b>125 pcs</b></div>
                             <div class="dash-section-title">Dokumen siap diunduh</div>
                             <div class="doc-strip">
-                                <div class="doc"><span class="doc-icon">DOC</span><span><b>NPB</b><small>Word document</small></span></div>
-                                <div class="doc"><span class="doc-icon">DOC</span><span><b>SPB</b><small>Word document</small></span></div>
-                                <div class="doc"><span class="doc-icon">DOC</span><span><b>SPPB</b><small>Word document</small></span></div>
+                                <div class="doc"><span class="doc-icon">DOC</span><span><b>NPB</b><small>Word
+                                            document</small></span></div>
+                                <div class="doc"><span class="doc-icon">DOC</span><span><b>SPB</b><small>Word
+                                            document</small></span></div>
+                                <div class="doc"><span class="doc-icon">DOC</span><span><b>SPPB</b><small>Word
+                                            document</small></span></div>
                             </div>
                         </div>
                         <div class="floating-note"><span class="check">✓</span><span>Surat berhasil dibuat<br><small
-                                    style="color:#71717a;font-weight:500">Siap diunduh dalam format Word</small></span></div>
+                                    style="color:#71717a;font-weight:500">Siap diunduh dalam format Word</small></span>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -116,7 +135,8 @@
                     <div class="section-head">
                         <div class="kicker">Fitur utama</div>
                         <h2>Semua yang sekolah butuh,<br>dalam satu tempat</h2>
-                        <p>Nggak perlu isi surat manual lagi satu-satu. Kelola data persediaan dan dokumen sekolah dengan
+                        <p>Nggak perlu isi surat manual lagi satu-satu. Kelola data persediaan dan dokumen sekolah
+                            dengan
                             alur yang lebih ringkas.</p>
                     </div>
                     <div class="feature-grid">
@@ -136,7 +156,8 @@
                                     <path d="M14 3v6h6M9 14h6M9 18h6" />
                                 </svg></div>
                             <h3>Generate NPB, SPB &amp; SPPB</h3>
-                            <p>Satu klik beri nomor tiga surat sekaligus, lalu unduh dalam format Word — bisa satuan atau
+                            <p>Satu klik beri nomor tiga surat sekaligus, lalu unduh dalam format Word — bisa satuan
+                                atau
                                 bulk.</p>
                         </article>
                         <article class="feature-card">
@@ -146,7 +167,8 @@
                                     <path d="m7 14 4-4 3 3 6-7" />
                                 </svg></div>
                             <h3>Ledger Persediaan Real-Time</h3>
-                            <p>Sisa stok dihitung otomatis dari riwayat penerimaan &amp; pengeluaran barang, lengkap dengan
+                            <p>Sisa stok dihitung otomatis dari riwayat penerimaan &amp; pengeluaran barang, lengkap
+                                dengan
                                 riwayat per barang.</p>
                         </article>
                         <article class="feature-card">
@@ -156,7 +178,8 @@
                                     <path d="M8 16v-4m4 4V7m4 9v-6" />
                                 </svg></div>
                             <h3>Dashboard Ringkas</h3>
-                            <p>Pantau draft dan surat selesai, nomor surat terakhir, dan status langganan dalam satu layar,
+                            <p>Pantau draft dan surat selesai, nomor surat terakhir, dan status langganan dalam satu
+                                layar,
                                 lengkap dengan panduan langkah awal.</p>
                         </article>
                         <article class="feature-card">
@@ -166,7 +189,8 @@
                                     <path d="M16 2v4M8 2v4M3 10h18M8 14h3" />
                                 </svg></div>
                             <h3>Rapi per Tahun Anggaran</h3>
-                            <p>Data dan nomor surat otomatis terpisah tiap tahun anggaran — nggak akan tercampur dengan tahun
+                            <p>Data dan nomor surat otomatis terpisah tiap tahun anggaran — nggak akan tercampur dengan
+                                tahun
                                 sebelumnya.</p>
                         </article>
                         <article class="feature-card">
@@ -175,7 +199,8 @@
                                     <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
                                 </svg></div>
                             <h3>Biaya Transparan</h3>
-                            <p>Bayar hanya untuk triwulan yang kamu butuhkan. Input data, stok, dan arsip selalu gratis dan
+                            <p>Bayar hanya untuk triwulan yang kamu butuhkan. Input data, stok, dan arsip selalu gratis
+                                dan
                                 tidak pernah dikunci.</p>
                         </article>
                     </div>
@@ -190,15 +215,16 @@
                         <div class="section-head">
                             <div class="kicker">📺 Video Tutorial</div>
                             <h2>Belajar Pakai Sistem Ini dari Video</h2>
-                            <p>Panduan langkah demi langkah, dari upload data sampai generate surat. Pilih video yang ingin
+                            <p>Panduan langkah demi langkah, dari upload data sampai generate surat. Pilih video yang
+                                ingin
                                 kamu pelajari dari playlist berikut.</p>
                         </div>
                         <div class="tutorial-layout">
                             <div class="video-panel">
                                 <div class="video-screen" id="tutorial-player" aria-label="Pemutar video tutorial">
                                     @if ($videoPertama->embed_url)
-                                        <iframe src="{{ $videoPertama->embed_url }}?rel=0" title="{{ $videoPertama->judul }}"
-                                            loading="lazy"
+                                        <iframe src="{{ $videoPertama->embed_url }}?rel=0"
+                                            title="{{ $videoPertama->judul }}" loading="lazy"
                                             allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                                             allowfullscreen></iframe>
                                     @else
@@ -211,7 +237,8 @@
                                 </div>
                                 <div class="video-info">
                                     <div class="video-meta"><span class="meta-dot" aria-hidden="true"></span><span
-                                            id="video-category">VIDEO 1 DARI {{ $videoTutorial->count() }}</span></div>
+                                            id="video-category">VIDEO 1 DARI {{ $videoTutorial->count() }}</span>
+                                    </div>
                                     <h3 id="video-title">{{ $videoPertama->judul }}</h3>
                                     <p id="video-description">{{ $videoPertama->deskripsi }}</p>
                                 </div>
@@ -222,9 +249,9 @@
                                         class="playlist-count">{{ $videoTutorial->count() }} VIDEO</span></div>
                                 <div class="playlist-list" id="playlist-list">
                                     @foreach ($videoTutorial as $i => $video)
-                                        <button class="playlist-item" type="button" data-index="{{ $i + 1 }}"
-                                            data-title="{{ $video->judul }}" data-desc="{{ $video->deskripsi }}"
-                                            data-embed="{{ $video->embed_url }}"
+                                        <button class="playlist-item" type="button"
+                                            data-index="{{ $i + 1 }}" data-title="{{ $video->judul }}"
+                                            data-desc="{{ $video->deskripsi }}" data-embed="{{ $video->embed_url }}"
                                             aria-current="{{ $i === 0 ? 'true' : 'false' }}">
                                             <span class="playlist-number">{{ $i + 1 }}</span>
                                             <span>
@@ -237,7 +264,8 @@
                                         </button>
                                     @endforeach
                                 </div>
-                                <p class="playlist-note">Pilih judul video untuk melihat materi yang ingin dipelajari.</p>
+                                <p class="playlist-note">Pilih judul video untuk melihat materi yang ingin dipelajari.
+                                </p>
                             </aside>
                         </div>
                     </div>
@@ -260,7 +288,8 @@
                                 <div>
                                     <strong>Gratis: {{ $gratis['rentang'] }}</strong>
                                     <p>Laporan untuk periode itu bisa dibuat <strong style="display:inline">tanpa
-                                            biaya</strong> dan tanpa batas waktu. Mulai {{ $gratis['mulai_berbayar'] }},
+                                            biaya</strong> dan tanpa batas waktu. Mulai
+                                        {{ $gratis['mulai_berbayar'] }},
                                         pembuatan surat memakai paket di bawah ini.</p>
                                 </div>
                             </div>
@@ -286,13 +315,16 @@
 
                             <article class="price-card featured">
                                 @if ($harga['hemat'] > 0)
-                                    <span class="popular">Hemat Rp{{ number_format($harga['hemat'], 0, ',', '.') }}</span>
+                                    <span class="popular">Hemat
+                                        Rp{{ number_format($harga['hemat'], 0, ',', '.') }}</span>
                                 @endif
                                 <div class="plan-name">Tahunan</div>
                                 <p class="plan-desc">Satu Tahun Anggaran penuh (4 triwulan sekaligus).</p>
-                                <div class="price">Rp{{ number_format($harga['tahunan'], 0, ',', '.') }} <span>/ tahun
+                                <div class="price">Rp{{ number_format($harga['tahunan'], 0, ',', '.') }} <span>/
+                                        tahun
                                         anggaran</span></div>
-                                <div class="equiv">≈ Rp{{ number_format($harga['per_triwulan_tahunan'], 0, ',', '.') }} per
+                                <div class="equiv">≈
+                                    Rp{{ number_format($harga['per_triwulan_tahunan'], 0, ',', '.') }} per
                                     triwulan</div>
                                 <div class="plan-rule"></div>
                                 <ul class="check-list">
@@ -304,7 +336,8 @@
                                 <a class="btn btn-primary" href="{{ route('register') }}">Mulai Coba Gratis</a>
                             </article>
                         </div>
-                        <p class="price-note">Sekolah baru mendapat {{ config('langganan.kuota_percobaan') }} generate surat
+                        <p class="price-note">Sekolah baru mendapat {{ config('langganan.kuota_percobaan') }} generate
+                            surat
                             gratis untuk mencoba. Input data, stok, dan arsip tetap gratis dan tidak pernah dikunci.</p>
                     </div>
                 </section>
@@ -319,10 +352,22 @@
                         </div>
                         @php
                             $langkahLangganan = [
-                                ['Input data seperti biasa', 'Catat penerimaan dan pengeluaran barang. Bagian ini selalu gratis.'],
-                                ['Pilih triwulan', 'Saat mau generate surat, buka menu Langganan, centang triwulan yang dibutuhkan, lalu buat invoice.'],
-                                ['Transfer & upload bukti', 'Transfer sesuai nominal di invoice (ada kode unik di belakangnya), lalu unggah bukti transfer.'],
-                                ['Aktif & kwitansi', 'Setelah diverifikasi admin, triwulan langsung aktif dan kwitansi PDF dikirim ke emailmu.'],
+                                [
+                                    'Input data seperti biasa',
+                                    'Catat penerimaan dan pengeluaran barang. Bagian ini selalu gratis.',
+                                ],
+                                [
+                                    'Pilih triwulan',
+                                    'Saat mau generate surat, buka menu Langganan, centang triwulan yang dibutuhkan, lalu buat invoice.',
+                                ],
+                                [
+                                    'Transfer & upload bukti',
+                                    'Transfer sesuai nominal di invoice (ada kode unik di belakangnya), lalu unggah bukti transfer.',
+                                ],
+                                [
+                                    'Aktif & kwitansi',
+                                    'Setelah diverifikasi admin, triwulan langsung aktif dan kwitansi PDF dikirim ke emailmu.',
+                                ],
                             ];
                         @endphp
                         <div class="step-grid">
@@ -334,7 +379,8 @@
                                 </article>
                             @endforeach
                         </div>
-                        <div class="note">Nomor rekening tujuan ditampilkan di halaman invoice setelah kamu membuat pesanan,
+                        <div class="note">Nomor rekening tujuan ditampilkan di halaman invoice setelah kamu membuat
+                            pesanan,
                             supaya setiap transfer bisa dicocokkan dengan invoice-nya.</div>
                     </div>
                 </section>
@@ -350,13 +396,36 @@
                     </div>
                     @php
                         $daftarFaq = [
-                            ['Apa yang berbayar, apa yang gratis?', 'Yang berbayar hanya tombol Generate surat, dihitung per triwulan. Input data, perhitungan stok, dashboard, dan mengunduh surat yang sudah di-generate tidak dikunci.'],
-                            ['Kalau saya tidak berlangganan, apakah data saya hilang?', 'Tidak. Data sekolah tidak pernah dikunci atau dihapus karena belum berlangganan. Kamu tetap bisa menginput dan melihat semuanya; yang tertahan hanya pembuatan nomor surat untuk triwulan yang belum dibeli.'],
-                            ['Triwulan mana yang dihitung?', 'Triwulan dari tanggal transaksi, bukan kapan tombol Generate ditekan. Jadi laporan TW1 yang baru dibuat di bulan April atau Mei tetap bisa di-generate selama TW1 sudah dibeli.'],
-                            ['Kenapa harganya per triwulan?', 'Karena sekolah membuat laporan persediaan tiap triwulan. Kamu hanya membayar untuk triwulan yang benar-benar dibuatkan suratnya.'],
-                            ['Bisa membeli sebagian triwulan saja?', 'Bisa. Pilih satu atau beberapa triwulan. Kalau membeli semua sisa triwulan sekaligus, harganya otomatis tidak melebihi harga Tahunan.'],
-                            ['Bagaimana cara membayar dan kapan aktif?', 'Transfer bank sesuai nominal invoice, lalu upload bukti. Admin memverifikasi (biasanya maksimal 1×24 jam kerja); setelah itu triwulan langsung aktif. Invoice berlaku ' . config('langganan.jatuh_tempo_hari') . ' hari.'],
-                            ['Apakah ada kwitansi?', 'Ada. Kwitansi PDF dikirim otomatis ke email setelah pembayaran diverifikasi, dan bisa diunduh lagi dari halaman invoice.'],
+                            [
+                                'Apa yang berbayar, apa yang gratis?',
+                                'Yang berbayar hanya tombol Generate surat, dihitung per triwulan. Input data, perhitungan stok, dashboard, dan mengunduh surat yang sudah di-generate tidak dikunci.',
+                            ],
+                            [
+                                'Kalau saya tidak berlangganan, apakah data saya hilang?',
+                                'Tidak. Data sekolah tidak pernah dikunci atau dihapus karena belum berlangganan. Kamu tetap bisa menginput dan melihat semuanya; yang tertahan hanya pembuatan nomor surat untuk triwulan yang belum dibeli.',
+                            ],
+                            [
+                                'Triwulan mana yang dihitung?',
+                                'Triwulan dari tanggal transaksi, bukan kapan tombol Generate ditekan. Jadi laporan TW1 yang baru dibuat di bulan April atau Mei tetap bisa di-generate selama TW1 sudah dibeli.',
+                            ],
+                            [
+                                'Kenapa harganya per triwulan?',
+                                'Karena sekolah membuat laporan persediaan tiap triwulan. Kamu hanya membayar untuk triwulan yang benar-benar dibuatkan suratnya.',
+                            ],
+                            [
+                                'Bisa membeli sebagian triwulan saja?',
+                                'Bisa. Pilih satu atau beberapa triwulan. Kalau membeli semua sisa triwulan sekaligus, harganya otomatis tidak melebihi harga Tahunan.',
+                            ],
+                            [
+                                'Bagaimana cara membayar dan kapan aktif?',
+                                'Transfer bank sesuai nominal invoice, lalu upload bukti. Admin memverifikasi (biasanya maksimal 1×24 jam kerja); setelah itu triwulan langsung aktif. Invoice berlaku ' .
+                                config('langganan.jatuh_tempo_hari') .
+                                ' hari.',
+                            ],
+                            [
+                                'Apakah ada kwitansi?',
+                                'Ada. Kwitansi PDF dikirim otomatis ke email setelah pembayaran diverifikasi, dan bisa diunduh lagi dari halaman invoice.',
+                            ],
                         ];
                     @endphp
                     <div class="faq-wrap">
@@ -371,8 +440,10 @@
                             <details>
                                 <summary>Apa saja yang gratis?</summary>
                                 <p>Laporan {{ $gratis['rentang'] }} gratis tanpa batas waktu. Mulai
-                                    {{ $gratis['mulai_berbayar'] }}, pembuatan surat memakai paket berbayar. Sekolah baru juga
-                                    mendapat {{ config('langganan.kuota_percobaan') }} generate surat gratis untuk mencoba.
+                                    {{ $gratis['mulai_berbayar'] }}, pembuatan surat memakai paket berbayar. Sekolah
+                                    baru juga
+                                    mendapat {{ config('langganan.kuota_percobaan') }} generate surat gratis untuk
+                                    mencoba.
                                 </p>
                             </details>
                         @endif
@@ -385,7 +456,8 @@
                 <div class="wrap">
                     <div class="kicker" style="color:#6ee7b7">Mulai lebih praktis</div>
                     <h2>Siap hemat waktu bikin surat?</h2>
-                    <p>Daftar sekarang dan coba {{ config('langganan.kuota_percobaan') }} generate surat gratis, tanpa kartu
+                    <p>Daftar sekarang dan coba {{ config('langganan.kuota_percobaan') }} generate surat gratis, tanpa
+                        kartu
                         kredit.</p>
                     <a class="btn btn-primary" href="{{ route('register') }}">Daftar &amp; Coba Gratis <span
                             aria-hidden="true">→</span></a>
@@ -406,7 +478,7 @@
         <script>
             // Playlist tutorial: klik judul -> ganti pemutar & teks. Datanya dibaca dari atribut data-* tombol
             // (yang diisi server dari menu admin), jadi tidak ada daftar video yang ditulis tangan di sini.
-            (function () {
+            (function() {
                 var daftar = document.getElementById('playlist-list');
                 var pemutar = document.getElementById('tutorial-player');
                 var judul = document.getElementById('video-title');
@@ -417,11 +489,11 @@
                 var total = daftar.querySelectorAll('.playlist-item').length;
                 var awalEmbed = 'https://www.youtube.com/embed/';
 
-                daftar.addEventListener('click', function (e) {
+                daftar.addEventListener('click', function(e) {
                     var item = e.target.closest('.playlist-item');
                     if (!item) return;
 
-                    daftar.querySelectorAll('.playlist-item').forEach(function (el) {
+                    daftar.querySelectorAll('.playlist-item').forEach(function(el) {
                         el.setAttribute('aria-current', el === item ? 'true' : 'false');
                     });
 
@@ -438,7 +510,8 @@
                         var frame = document.createElement('iframe');
                         frame.src = embed + '?rel=0&autoplay=1'; // autoplay boleh karena dipicu klik pengguna
                         frame.title = item.dataset.title;
-                        frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+                        frame.allow =
+                            'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
                         frame.allowFullscreen = true;
                         pemutar.appendChild(frame);
                     } else {
