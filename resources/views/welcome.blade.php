@@ -1,11 +1,3 @@
-@php
-    // Satu pembacaan; false pada argumen ketiga = jangan laporkan kegagalan ini (sudah pasti terjadi saat DB mati).
-    $pengaturan = rescue(fn() => \App\Models\AppSettings::current(), null, false);
-    $namaApp = $pengaturan?->nama_aplikasi ?: 'Surat Kita';
-    $logoApp = $pengaturan?->logo_aplikasi;
-    $nomorWa = rescue(fn() => \App\Support\NomorTelepon::normalisasi(config('langganan.whatsapp')), null, false);
-@endphp
-
 <!DOCTYPE html>
 <html lang="id">
 
@@ -13,8 +5,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#059669">
-    <title>{{ $namaApp }} — Generate Surat NPB/SPB/SPPB Otomatis</title>
-    @include('partials.head-meta', ['namaSitus' => $namaApp, 'judul' => $namaApp, 'noindex' => true])
+    <title>{{ $app->nama_aplikasi }} — Generate Surat NPB/SPB/SPPB Otomatis</title>
+    @include('partials.head-meta', [
+        'namaSitus' => $app->nama_aplikasi,
+        'judul' => $app->nama_aplikasi,
+        'noindex' => true,
+    ])
 
     {{-- Tailwind tetap dimuat karena komponen <x-banner-slider> memakainya. --}}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
