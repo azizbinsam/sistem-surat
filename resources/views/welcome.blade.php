@@ -7,7 +7,6 @@
     <meta name="theme-color" content="#059669">
     <title>{{ $app->nama_aplikasi }} — Generate Surat NPB/SPB/SPPB Otomatis</title>
     @include('partials.head-meta', ['namaSitus' => $namaApp, 'judul' => $namaApp, 'noindex' => true])
-        content="Sistem untuk sekolah negeri: kelola persediaan barang dan generate surat NPB, SPB, SPPB otomatis dari data Excel, unduh dalam format Word. Harga per triwulan, coba gratis.">
 
     {{-- Tailwind tetap dimuat karena komponen <x-banner-slider> memakainya. --}}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
