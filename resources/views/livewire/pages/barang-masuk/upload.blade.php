@@ -251,7 +251,7 @@ new #[Layout('layouts.app')] class extends Component {
                     Satu Nomor BPU dapat muncul pada beberapa baris untuk item berbeda
                     dan akan otomatis digabung menjadi satu transaksi.
                 </p>
-                
+
                 <p class="mt-1.5">
                     Data Penerimaan barang dapat di ambil dari aplikasi SIAP - Penerimaan Barang -
                     <strong class="text-zinc-800">Laporan L.2.1</strong>.
@@ -306,7 +306,7 @@ new #[Layout('layouts.app')] class extends Component {
             <svg class="w-5 h-5 mt-0.5 flex-shrink-0 text-zinc-500" fill="none" stroke="currentColor"
                 viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M13 16h-1v-4h-1m1-4h.01M12 21a9 9 0 100-18 9 9 0 000-18z" />
+                    d="M13 16h-1v-4h-1m1-4h.01M12 21a9 9 0 100-18 9 9 0 000 18z" />
             </svg>
             <p class="text-sm text-zinc-600">
                 Ditemukan
