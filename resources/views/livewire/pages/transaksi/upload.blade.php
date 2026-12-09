@@ -38,6 +38,8 @@ new #[Layout('layouts.app')] class extends Component {
         $reader = new TransaksiKeluarReader();
         Excel::import($reader, $this->file);
 
+        $tahunAktif = ($taAktif = app(\App\Services\TahunAnggaranResolver::class)->aktif(auth()->user()->sekolah)) ? (int) $taAktif->tahun : null;
+
         $parsed = [];
         foreach ($reader->rows as $i => $row) {
             if (blank($row['nomor_referensi'] ?? null) && blank($row['nama_barang'] ?? null)) {
@@ -53,6 +55,35 @@ new #[Layout('layouts.app')] class extends Component {
                 return;
             }
 
+            try {
+                $tanggalCarbon = \App\Support\TanggalExcel::parse($row['tanggal']);
+            } catch (\Throwable) {
+                $this->errorMsg = 'Baris ' . ($i + 2) . ': format tanggal "' . $row['tanggal'] . '" tidak dikenali. Gunakan tanggal Excel biasa atau teks YYYY-MM-DD.';
+                return;
+            }
+
+            // Tanggal harus di dalam tahun anggaran yang sedang aktif — kalau tidak, data
+            // diam-diam masuk ke tahun anggaran yang salah (dan nomor urutnya ikut salah).
+            if ($tahunAktif && $tanggalCarbon->year !== $tahunAktif) {
+                $this->errorMsg = 'Baris ' . ($i + 2) . ': tanggal ' . $tanggalCarbon->format('d-m-Y') . ' berada di tahun ' . $tanggalCarbon->year . ', sedangkan tahun anggaran yang aktif adalah ' . $tahunAktif . '. Pindah tahun anggaran lewat pemilih di bagian atas, atau perbaiki tanggalnya.';
+                return;
+            }
+            $tanggal = $tanggalCarbon->format('Y-m-d');
+
+            // Jumlah harus bilangan bulat positif (kolom DB integer; (int) biasa memotong 1,5 jadi 1 dan meloloskan negatif).
+            $jumlahMentah = is_string($row['jumlah']) ? trim($row['jumlah']) : $row['jumlah'];
+            if (!is_numeric($jumlahMentah) || (float) $jumlahMentah < 1 || (float) $jumlahMentah != floor((float) $jumlahMentah) || (float) $jumlahMentah > 1000000000) {
+                $this->errorMsg = 'Baris ' . ($i + 2) . ': Jumlah "' . $row['jumlah'] . '" tidak valid. Isi dengan bilangan bulat positif tanpa desimal.';
+                return;
+            }
+
+            // Nomor NPB opsional: angka urut saja (12 / 0012) atau nomor lengkap berformat 000.2.3.1/0012/NPB-KODE/IV/2026.
+            $nomorNpbMentah = trim((string) ($row['nomor_npb'] ?? ''));
+            if ($nomorNpbMentah !== '' && !ctype_digit($nomorNpbMentah) && count(explode('/', $nomorNpbMentah)) < 3) {
+                $this->errorMsg = 'Baris ' . ($i + 2) . ': Nomor NPB "' . $nomorNpbMentah . '" tidak valid. Isi angka urut saja (mis. 12 atau 0012) atau nomor lengkap berformat 000.2.3.1/0012/NPB-KODE/IV/2026.';
+                return;
+            }
+
             $masterBarang = $matcher->cari($row['nama_barang'], $sekolahId);
 
             $namaPeminta = trim((string) ($row['nama_peminta'] ?? ''));
@@ -64,11 +95,11 @@ new #[Layout('layouts.app')] class extends Component {
             }
 
             $parsed[] = [
-                'tanggal' => \Carbon\Carbon::parse($row['tanggal'])->format('Y-m-d'),
+                'tanggal' => $tanggal,
                 'nomor_referensi' => trim((string) $row['nomor_referensi']),
                 'nama_barang' => trim($row['nama_barang']),
                 'spesifikasi' => trim((string) ($row['spesifikasi'] ?? '')),
-                'jumlah' => (int) $row['jumlah'],
+                'jumlah' => (int) $jumlahMentah,
                 'satuan' => trim($row['satuan']),
                 'keperluan' => trim($row['keperluan']),
                 'master_barang_id' => $masterBarang?->id,
@@ -85,6 +116,53 @@ new #[Layout('layouts.app')] class extends Component {
         if (empty($parsed)) {
             $this->errorMsg = 'File tidak berisi data yang bisa diproses.';
             return;
+        }
+
+        // Nomor NPB hasil isian Excel tidak boleh memakai urut yang sama dua kali — di file ini maupun
+        // dengan surat yang sudah ada di tahun anggaran ini. Yang dibandingkan adalah URUT-nya (0012),
+        // bukan teks lengkap, karena urut yang sama di bulan berbeda tetap bentrok di nomor surat fisik.
+        $nomorServiceCek = app(NomorSuratService::class);
+        $sekolahCek = auth()->user()->sekolah;
+        $kunciPerReferensi = [];
+        $tampilPerKunci = [];
+        foreach (collect($parsed)->groupBy('nomor_referensi') as $referensi => $items) {
+            $ov = $items->pluck('nomor_npb_override')->filter()->first();
+            if (!$ov) {
+                continue;
+            }
+
+            $final = ctype_digit($ov)
+                ? $nomorServiceCek->formatNpb($sekolahCek, \Carbon\Carbon::parse($items->first()['tanggal']), (int) $ov)
+                : $ov;
+            $urutIni = $nomorServiceCek->urutDariNomor($final);
+            $kunci = $urutIni !== null ? 'urut:' . $urutIni : 'teks:' . $final;
+
+            $kunciPerReferensi[$referensi] = $kunci;
+            $tampilPerKunci[$kunci] = $urutIni !== null ? str_pad((string) $urutIni, 4, '0', STR_PAD_LEFT) : $final;
+        }
+        if (!empty($kunciPerReferensi)) {
+            $kembarKunci = array_keys(array_filter(array_count_values($kunciPerReferensi), fn($n) => $n > 1));
+
+            if ($taAktif) {
+                foreach ($nomorServiceCek->urutTerpakai($taAktif) as $urutAda) {
+                    if (isset($tampilPerKunci['urut:' . $urutAda])) {
+                        $kembarKunci[] = 'urut:' . $urutAda;
+                    }
+                }
+            }
+
+            $teksFinal = collect($tampilPerKunci)->filter(fn($v, $k) => str_starts_with($k, 'teks:'))->values()->all();
+            if (!empty($teksFinal)) {
+                foreach (Transaksi::where('sekolah_id', $sekolahId)->whereIn('nomor_npb', $teksFinal)->pluck('nomor_npb') as $teksAda) {
+                    $kembarKunci[] = 'teks:' . $teksAda;
+                }
+            }
+
+            $kembar = collect($kembarKunci)->unique()->map(fn($k) => $tampilPerKunci[$k] ?? $k)->values();
+            if ($kembar->isNotEmpty()) {
+                $this->errorMsg = 'Nomor urut NPB berikut kembar (dipakai lebih dari sekali di file ini, atau sudah dipakai surat lain di tahun anggaran ini): ' . $kembar->implode(', ') . '. Kosongkan kolom Nomor NPB untuk dibuatkan nomor baru oleh sistem.';
+                return;
+            }
         }
 
         $referensiDiUpload = collect($parsed)->pluck('nomor_referensi')->unique();
@@ -334,6 +412,12 @@ new #[Layout('layouts.app')] class extends Component {
                     <strong class="text-zinc-800">
                         Tanggal, Nomor Referensi, Nama Barang, Jumlah, Satuan, dan Keperluan
                     </strong>.
+                </p>
+
+                <p class="mt-1.5">
+                    Kolom <strong class="text-zinc-800">Tanggal</strong> boleh diisi tanggal Excel biasa, teks
+                    <strong class="text-zinc-800">2026-04-14</strong>, <strong class="text-zinc-800">14/04/2026</strong>
+                    (hari/bulan/tahun), atau <strong class="text-zinc-800">14 April 2026</strong>.
                 </p>
 
                 <p class="mt-1.5">

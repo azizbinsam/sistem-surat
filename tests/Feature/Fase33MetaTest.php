@@ -102,9 +102,11 @@ class Fase33MetaTest extends TestCase
             ->assertSee('<meta property="og:url" content="' . url('/') . '">', false);
     }
 
-    public function test_landing_boleh_diindeks_mesin_pencari(): void
+    public function test_landing_sengaja_tidak_diindeks_karena_aplikasi_internal_sekolah(): void
     {
-        $this->get('/')->assertOk()->assertDontSee('noindex', false);
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
     }
 
     public function test_nama_aplikasi_dari_admin_dipakai_di_title_dan_pratinjau(): void

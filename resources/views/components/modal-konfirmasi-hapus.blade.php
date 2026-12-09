@@ -11,9 +11,9 @@
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="absolute inset-0 bg-zinc-900/40" wire:click="{{ $cancelMethod }}"></div>
 
-        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-md p-6"
+        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col"
             @keydown.escape.window="$wire.{{ $cancelMethod }}()">
-            <div class="flex items-start gap-3 mb-1">
+            <div class="flex items-start gap-3 mb-1 p-6 pb-0 shrink-0">
                 <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
                         fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -30,11 +30,11 @@
                 </div>
             </div>
 
-            <div class="text-sm text-zinc-600 mt-3 pl-[52px]">
+            <div class="text-sm text-zinc-600 mt-3 pl-[76px] pr-6 overflow-y-auto min-h-0 flex-1">
                 {{ $slot }}
             </div>
 
-            <div class="flex justify-end gap-2 mt-6">
+            <div class="flex justify-end gap-2 px-6 py-4 mt-4 border-t border-zinc-100 shrink-0">
                 <button type="button" wire:click="{{ $cancelMethod }}"
                     class="px-4 py-2 text-sm font-medium text-zinc-600 rounded-lg hover:bg-zinc-100">
                     Batal

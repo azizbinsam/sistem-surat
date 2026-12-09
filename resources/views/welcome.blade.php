@@ -8,7 +8,8 @@
     <title>{{ $app->nama_aplikasi }} — Generate Surat NPB/SPB/SPPB Otomatis</title>
     @include('partials.head-meta', [
         'namaSitus' => $app->nama_aplikasi,
-        'judul' => $app->nama_aplikasi,
+        'judul' => $app->nama_aplikasi . ' — Generate Surat NPB/SPB/SPPB Otomatis',
+        'kanonik' => url('/'),
         'noindex' => true,
     ])
 

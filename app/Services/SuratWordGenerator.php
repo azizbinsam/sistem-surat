@@ -28,36 +28,39 @@ class SuratWordGenerator
 
         // ==== NPB ====
         $peminta = $transaksi->pihakPeminta;
-        $processor->setValue('nomor_npb', $transaksi->nomor_npb);
+        if (!$peminta) {
+            throw new \DomainException('Pihak peminta belum dipilih untuk transaksi ' . $transaksi->nomor_referensi_asal . '.');
+        }
+        $processor->setValue('nomor_npb', e($transaksi->nomor_npb));
         // jabatan_peminta muncul 2x (baris "pihak yang meminta" + blok TTD)
         $processor->setValue('jabatan_peminta', e($peminta->jabatan), 4);
         // tempat muncul 3x (1 per surat)
         $processor->setValue('tempat', e($sekolah->tempat), 3);
         $processor->setValue('tanggal_npb', $this->formatTanggal($transaksi->tanggal_npb));
         $processor->setValue('nama_peminta', e($peminta->nama));
-        $processor->setValue('nip_peminta', $peminta->nip ?? '-');
+        $processor->setValue('nip_peminta', e($peminta->nip ?? '-'));
         $this->setTtdOrClear($processor, 'ttd_peminta', $peminta->ttd_path);
 
         // ==== SPB ====
         $pbp = Pegawai::where('sekolah_id', $sekolah->id)
             ->where('kategori', 'pengurus_barang_pembantu')->first();
 
-        $processor->setValue('nomor_spb', $transaksi->nomor_spb);
+        $processor->setValue('nomor_spb', e($transaksi->nomor_spb));
         $processor->setValue('tanggal_spb', $this->formatTanggal($transaksi->tanggal_spb));
         $processor->setValue('jabatan_pbp', e($pbp->jabatan ?? '-'));
         $processor->setValue('nama_pbp', e($pbp->nama ?? '-'));
-        $processor->setValue('nip_pbp', $pbp->nip ?? '-');
+        $processor->setValue('nip_pbp', e($pbp->nip ?? '-'));
         $this->setTtdOrClear($processor, 'ttd_pbp', $pbp->ttd_path ?? null);
 
         // ==== SPPB ====
         $kepsek = Pegawai::where('sekolah_id', $sekolah->id)
             ->where('kategori', 'kepala_sekolah')->first();
 
-        $processor->setValue('nomor_sppb', $transaksi->nomor_sppb);
+        $processor->setValue('nomor_sppb', e($transaksi->nomor_sppb));
         $processor->setValue('tanggal_sppb', $this->formatTanggal($transaksi->tanggal_sppb));
         $processor->setValue('jabatan_resmi_sppb', e($sekolah->jabatan_resmi_sppb));
         $processor->setValue('nama_kepsek', e($kepsek->nama ?? '-'));
-        $processor->setValue('nip_kepsek', $kepsek->nip ?? '-');
+        $processor->setValue('nip_kepsek', e($kepsek->nip ?? '-'));
         $this->setTtdOrClear($processor, 'ttd_kepsek', $kepsek->ttd_path ?? null);
 
         // ==== TABEL ITEM ====

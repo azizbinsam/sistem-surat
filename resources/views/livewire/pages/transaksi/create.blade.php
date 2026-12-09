@@ -69,9 +69,9 @@ new #[Layout('layouts.app')] class extends Component {
         $validated = $this->validate([
             'nomor_referensi_asal' => ['required', 'string', 'max:100', Rule::unique('transaksi', 'nomor_referensi_asal')->where('sekolah_id', $sekolahId)],
             'tanggal_npb' => ['required', 'date'],
-            'pihak_peminta_id' => ['required', 'exists:pegawai,id'],
+            'pihak_peminta_id' => ['required', Rule::exists('pegawai', 'id')->where('sekolah_id', auth()->user()->sekolah_id)],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.master_barang_id' => ['required', 'exists:master_barang,id'],
+            'items.*.master_barang_id' => ['required', Rule::exists('master_barang', 'id')->where('sekolah_id', auth()->user()->sekolah_id)],
             'items.*.spesifikasi' => ['nullable', 'string', 'max:255'],
             'items.*.satuan' => ['required', 'string', 'max:50'],
             'items.*.jumlah' => ['required', 'integer', 'min:1'],

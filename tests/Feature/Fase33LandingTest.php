@@ -56,20 +56,23 @@ class Fase33LandingTest extends TestCase
     public function test_logo_dari_admin_dipakai_di_navbar(): void
     {
         AppSettings::current()->update(['logo_aplikasi' => 'app/logo-uji.png']);
+        $nama = AppSettings::current()->nama_aplikasi;
 
+        // Navbar memakai komponen <x-app-logo>: gambar logo dengan alt = nama aplikasi.
         $this->get('/')
             ->assertOk()
-            ->assertSee('<img class="brand-logo"', false)
-            ->assertSee('app/logo-uji.png', false)
-            ->assertDontSee('brand-mark', false);
+            ->assertSee('<img src="/storage/app/logo-uji.png"', false)
+            ->assertSee('alt="' . e($nama) . '"', false);
     }
 
-    public function test_tanpa_logo_dipakai_ikon_bawaan(): void
+    public function test_tanpa_logo_dipakai_nama_aplikasi_sebagai_teks(): void
     {
+        $nama = AppSettings::current()->nama_aplikasi;
+
         $this->get('/')
             ->assertOk()
-            ->assertSee('brand-mark', false)
-            ->assertDontSee('brand-logo', false);
+            ->assertSee('<span class="font-bold text-lg">' . e($nama) . '</span>', false)
+            ->assertDontSee('logo-uji', false);
     }
 
     // ===== Banner di bawah hero =====

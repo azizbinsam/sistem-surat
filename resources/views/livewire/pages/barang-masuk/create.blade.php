@@ -56,7 +56,7 @@ new #[Layout('layouts.app')] class extends Component {
             'nomor_bpu' => ['required', 'string', 'max:100', Rule::unique('barang_masuk', 'nomor_bpu')->where('sekolah_id', auth()->user()->sekolah_id)],
             'tanggal' => ['required', 'date'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.master_barang_id' => ['required', 'exists:master_barang,id'],
+            'items.*.master_barang_id' => ['required', Rule::exists('master_barang', 'id')->where('sekolah_id', auth()->user()->sekolah_id)],
             'items.*.spesifikasi' => ['required', 'string', 'max:255'],
             'items.*.satuan' => ['required', 'string', 'max:50'],
             'items.*.jumlah' => ['required', 'integer', 'min:1'],

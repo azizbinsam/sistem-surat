@@ -26,9 +26,12 @@ class Fase32BackupTest extends TestCase
 
     protected string $tmp;
 
+    protected string $koneksiAsli;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->koneksiAsli = config('database.default');
         Mail::fake();
 
         $this->tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'backup-test-' . uniqid();
@@ -59,6 +62,11 @@ class Fase32BackupTest extends TestCase
 
     protected function tearDown(): void
     {
+        // Dua test dumper mengganti database.default ke koneksi palsu. RefreshDatabase mem-rollback
+        // lewat koneksi default saat teardown, jadi kembalikan dulu supaya tidak mencoba membuka
+        // file/driver palsu itu (SQLiteDatabaseDoesNotExistException / "Undefined array key database").
+        config(['database.default' => $this->koneksiAsli]);
+
         File::deleteDirectory($this->tmp);
         parent::tearDown();
     }

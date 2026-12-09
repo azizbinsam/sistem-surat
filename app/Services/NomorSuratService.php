@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Sekolah;
 use App\Models\TahunAnggaran;
+use App\Models\Transaksi;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -39,10 +40,18 @@ class NomorSuratService
         return DB::transaction(function () use ($sekolah, $tahunAnggaran, $tanggal) {
             TahunAnggaran::whereKey($tahunAnggaran->getKey())->lockForUpdate()->firstOrFail();
 
-            $tahunAnggaran->increment('nomor_urut_terakhir');
-            $tahunAnggaran->refresh();
+            // Nomor historis (diisi dari Excel) tidak menggeser counter, jadi urutnya bisa saja
+            // sudah dipakai surat lain di tahun anggaran ini. Counter tetap jalan 1, 2, 3, ...,
+            // tapi urut yang sudah terpakai DILEWATI (mis. historis 0012 -> ... 0011, 0013).
+            $terpakai = array_flip($this->urutTerpakai($tahunAnggaran));
 
-            return $this->formatNpb($sekolah, $tanggal, (int) $tahunAnggaran->nomor_urut_terakhir);
+            do {
+                $tahunAnggaran->increment('nomor_urut_terakhir');
+                $tahunAnggaran->refresh();
+                $urut = (int) $tahunAnggaran->nomor_urut_terakhir;
+            } while (isset($terpakai[$urut]));
+
+            return $this->formatNpb($sekolah, $tanggal, $urut);
         });
     }
 
@@ -75,10 +84,54 @@ class NomorSuratService
         return $this->turunan($nomorNpb, '.2', 'SPPB-');
     }
 
+    /**
+     * Daftar angka urut yang sudah dipakai transaksi di tahun anggaran ini (dari kolom nomor_npb).
+     * Nomor berformat non-standar (tanpa urut angka) tidak ikut dihitung.
+     *
+     * @return int[]
+     */
+    public function urutTerpakai(TahunAnggaran $tahunAnggaran): array
+    {
+        return Transaksi::withoutGlobalScopes()
+            ->where('tahun_anggaran_id', $tahunAnggaran->getKey())
+            ->whereNotNull('nomor_npb')
+            ->pluck('nomor_npb')
+            ->map(fn($nomor) => $this->urutDariNomor($nomor))
+            ->filter(fn($urut) => $urut !== null)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Ambil angka urut dari nomor NPB lengkap ("000.2.3.1/0012/NPB-XXX/I/2026" -> 12).
+     * Null kalau nomornya tidak punya bagian urut berupa angka (nomor format lama/kustom),
+     * supaya pemanggil tidak crash dengan "Undefined array key 1".
+     */
+    public function urutDariNomor(?string $nomorNpb): ?int
+    {
+        if (!$nomorNpb) {
+            return null;
+        }
+
+        $parts = explode('/', $nomorNpb);
+
+        if (count($parts) < 3 || !ctype_digit(trim($parts[1]))) {
+            return null;
+        }
+
+        return (int) $parts[1];
+    }
+
     protected function turunan(string $nomorNpb, string $suffix, string $prefixBaru): string
     {
         // format: {klasifikasi}/{urut}/NPB-{kode_sekolah}/{bulan_romawi}/{tahun}
         $parts = explode('/', $nomorNpb);
+
+        if (count($parts) < 3) {
+            throw new \InvalidArgumentException("Format nomor NPB tidak valid (butuh minimal 3 bagian dipisah \"/\"): {$nomorNpb}");
+        }
+
         $parts[1] .= $suffix;
         $parts[2] = preg_replace('/^NPB-/', $prefixBaru, $parts[2]);
 

@@ -69,6 +69,10 @@ new #[Layout('layouts.app')] class extends Component {
             $transaksiId = (int) Str::after($name, 'pihakPeminta.');
 
             $transaksi = Transaksi::where('sekolah_id', auth()->user()->sekolah_id)->findOrFail($transaksiId);
+            if ($value && !Pegawai::where('sekolah_id', auth()->user()->sekolah_id)->whereKey($value)->exists()) {
+                abort(403);
+            }
+
             $transaksi->update(['pihak_peminta_id' => $value ?: null]);
 
             session()->flash('success', 'Pihak peminta berhasil diperbarui.');
@@ -156,7 +160,7 @@ new #[Layout('layouts.app')] class extends Component {
             return;
         }
 
-        $urutTransaksiIni = (int) explode('/', $transaksi->nomor_npb)[1];
+        $urutTransaksiIni = app(NomorSuratService::class)->urutDariNomor($transaksi->nomor_npb);
 
         $this->idBatalkanNomor = $id;
         $this->modeBatalkanNomorBulk = false;
@@ -164,7 +168,7 @@ new #[Layout('layouts.app')] class extends Component {
         // Cuma boleh "dikembalikan" ke antrian urut kalau ini beneran nomor
         // TERAKHIR yang dikeluarin di tahun anggaran itu — kalau udah ada surat
         // lain sesudahnya, jangan disentuh sama sekali (hindari nomor bentrok).
-        $this->nomorBisaDikembalikan = $urutTransaksiIni === (int) $transaksi->tahunAnggaran->nomor_urut_terakhir;
+        $this->nomorBisaDikembalikan = $urutTransaksiIni !== null && $urutTransaksiIni === (int) $transaksi->tahunAnggaran->nomor_urut_terakhir;
         $this->modalBatalkanNomorTampil = true;
     }
 
@@ -202,10 +206,10 @@ new #[Layout('layouts.app')] class extends Component {
 
         foreach ($transaksiList->groupBy('tahun_anggaran_id') as $grup) {
             $counterSimulasi = (int) $grup->first()->tahunAnggaran->nomor_urut_terakhir;
-            $terurut = $grup->sortByDesc(fn($t) => (int) explode('/', $t->nomor_npb)[1]);
+            $terurut = $grup->sortByDesc(fn($t) => app(NomorSuratService::class)->urutDariNomor($t->nomor_npb) ?? 0);
 
             foreach ($terurut as $t) {
-                $urut = (int) explode('/', $t->nomor_npb)[1];
+                $urut = app(NomorSuratService::class)->urutDariNomor($t->nomor_npb);
                 if ($urut === $counterSimulasi) {
                     $bisa[] = $t->nomor_npb;
                     $counterSimulasi--;
@@ -237,10 +241,10 @@ new #[Layout('layouts.app')] class extends Component {
 
             foreach ($transaksiList->groupBy('tahun_anggaran_id') as $grup) {
                 $tahunAnggaran = $grup->first()->tahunAnggaran;
-                $terurut = $grup->sortByDesc(fn($t) => (int) explode('/', $t->nomor_npb)[1]);
+                $terurut = $grup->sortByDesc(fn($t) => app(NomorSuratService::class)->urutDariNomor($t->nomor_npb) ?? 0);
 
                 foreach ($terurut as $t) {
-                    $urut = (int) explode('/', $t->nomor_npb)[1];
+                    $urut = app(NomorSuratService::class)->urutDariNomor($t->nomor_npb);
                     if ($urut === (int) $tahunAnggaran->nomor_urut_terakhir) {
                         $tahunAnggaran->decrement('nomor_urut_terakhir');
                         $tahunAnggaran->refresh();
@@ -259,7 +263,7 @@ new #[Layout('layouts.app')] class extends Component {
             $transaksi = Transaksi::where('sekolah_id', $sekolahId)->with('tahunAnggaran')->findOrFail($this->idBatalkanNomor);
 
             if ($transaksi->nomor_npb) {
-                $urutTransaksiIni = (int) explode('/', $transaksi->nomor_npb)[1];
+                $urutTransaksiIni = app(NomorSuratService::class)->urutDariNomor($transaksi->nomor_npb);
 
                 if ($urutTransaksiIni === (int) $transaksi->tahunAnggaran->nomor_urut_terakhir) {
                     $transaksi->tahunAnggaran->decrement('nomor_urut_terakhir');
@@ -345,8 +349,15 @@ new #[Layout('layouts.app')] class extends Component {
 
         DB::transaction(function () use ($belumGenerate, $nomorService, $sekolah, $cek) {
             foreach ($belumGenerate as $transaksi) {
+                // Muat ulang + kunci baris ini: kalau proses lain (tab lain / klik ganda) sudah
+                // men-generate transaksi ini, lewati — jangan buat nomor kedua yang menimpa nomor pertama.
+                $segar = Transaksi::whereKey($transaksi->id)->lockForUpdate()->first();
+                if (!$segar || $segar->status === 'selesai') {
+                    continue;
+                }
+
                 // nomor_npb bisa sudah terisi (data historis dari Excel) — kalau begitu jangan dibuat ulang
-                if (!$transaksi->nomor_npb) {
+                if (!$segar->nomor_npb) {
                     $nomorNpb = $nomorService->generateNomorNpb($transaksi->sekolah, $transaksi->tahunAnggaran, $transaksi->tanggal_npb);
 
                     $transaksi->update([
@@ -400,6 +411,11 @@ new #[Layout('layouts.app')] class extends Component {
             return;
         }
 
+        if (!$transaksi->pihak_peminta_id || !$transaksi->pihakPeminta) {
+            $this->errorMsg = 'Pihak yang meminta belum dipilih untuk surat ini. Pilih dulu di kolom Pihak Peminta, lalu unduh lagi.';
+            return;
+        }
+
         $path = $wordGenerator->generate($transaksi);
 
         return response()->download($path)->deleteFileAfterSend(true);
@@ -430,21 +446,37 @@ new #[Layout('layouts.app')] class extends Component {
 
         $dilewati = count($this->selected) - $daftar->count();
 
-        $paths = [];
-        foreach ($daftar as $transaksi) {
-            $paths[] = $wordGenerator->generate($transaksi);
+        $tanpaPeminta = $daftar->filter(fn($t) => !$t->pihak_peminta_id);
+        if ($tanpaPeminta->isNotEmpty()) {
+            $this->errorMsg = 'Unduh dibatalkan. Pihak peminta belum dipilih untuk: ' . $tanpaPeminta->pluck('nomor_referensi_asal')->implode(', ');
+            return;
         }
 
-        File::ensureDirectoryExists(storage_path('app/generated'));
-        $zipPath = storage_path('app/generated/bulk_surat_' . now()->timestamp . '.zip');
-        $zip = new \ZipArchive();
-        $zip->open($zipPath, \ZipArchive::CREATE);
-        foreach ($paths as $path) {
-            $zip->addFile($path, basename($path));
-        }
-        $zip->close();
-        foreach ($paths as $path) {
-            @unlink($path);
+        $paths = [];
+        $zipPath = storage_path('app/generated/bulk_surat_' . auth()->id() . '_' . Str::random(10) . '.zip');
+
+        try {
+            foreach ($daftar as $transaksi) {
+                $paths[] = $wordGenerator->generate($transaksi);
+            }
+
+            File::ensureDirectoryExists(storage_path('app/generated'));
+            $zip = new \ZipArchive();
+            if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+                throw new \RuntimeException('Gagal membuat file ZIP.');
+            }
+            foreach ($paths as $path) {
+                $zip->addFile($path, basename($path));
+            }
+            $zip->close();
+        } catch (\Throwable $e) {
+            report($e);
+            $this->errorMsg = 'Gagal menyiapkan file Word. Coba lagi, atau unduh satu per satu untuk menemukan transaksi yang bermasalah.';
+            return;
+        } finally {
+            foreach ($paths as $path) {
+                @unlink($path);
+            }
         }
 
         if ($dilewati > 0) {
@@ -707,7 +739,7 @@ new #[Layout('layouts.app')] class extends Component {
         @if (!empty($punyaNomorSurat))
             <div class="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
                 <p class="text-xs font-medium text-amber-800 mb-1">⚠ Nomor surat berikut akan ikut hilang:</p>
-                <ul class="text-xs text-amber-700 list-disc list-inside space-y-0.5">
+                <ul class="text-xs text-amber-700 list-disc list-inside space-y-0.5 max-h-40 overflow-y-auto">
                     @foreach ($punyaNomorSurat as $t)
                         <li>{{ $t['nomor_npb'] }} ({{ $t['nomor_referensi_asal'] }})</li>
                     @endforeach
@@ -720,9 +752,9 @@ new #[Layout('layouts.app')] class extends Component {
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div class="absolute inset-0 bg-zinc-900/40" wire:click="batalBatalkanNomor"></div>
 
-            <div class="relative bg-white rounded-xl shadow-xl w-full max-w-md p-6"
+            <div class="relative bg-white rounded-xl shadow-xl w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col"
                 @keydown.escape.window="$wire.batalBatalkanNomor()">
-                <div class="flex items-start gap-3 mb-1">
+                <div class="flex items-start gap-3 mb-1 p-6 pb-0 shrink-0">
                     <div class="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
                             fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -741,7 +773,7 @@ new #[Layout('layouts.app')] class extends Component {
                     </div>
                 </div>
 
-                <div class="text-sm text-zinc-600 mt-3 pl-[52px] space-y-3">
+                <div class="text-sm text-zinc-600 mt-3 pl-[76px] pr-6 space-y-3 overflow-y-auto min-h-0 flex-1">
                     @if ($modeBatalkanNomorBulk)
                         <p>Nomor surat pada transaksi yang dipilih akan dikosongkan, statusnya balik jadi
                             <strong>draft</strong>. Generate ulang buat dapat nomor baru setelah data diperbaiki.</p>
@@ -750,7 +782,7 @@ new #[Layout('layouts.app')] class extends Component {
                             <div class="text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-xs">
                                 <p class="font-medium mb-1">✓ {{ count($ringkasanBatalkanNomorBulk['bisa']) }} nomor
                                     bakal dikembalikan ke antrian urut:</p>
-                                <ul class="list-disc list-inside space-y-0.5">
+                                <ul class="list-disc list-inside space-y-0.5 max-h-40 overflow-y-auto">
                                     @foreach ($ringkasanBatalkanNomorBulk['bisa'] as $nomor)
                                         <li>{{ $nomor }}</li>
                                     @endforeach
@@ -762,7 +794,7 @@ new #[Layout('layouts.app')] class extends Component {
                             <div class="text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-xs">
                                 <p class="font-medium mb-1">⚠ {{ count($ringkasanBatalkanNomorBulk['tidak_bisa']) }}
                                     nomor akan hilang permanen (sudah ada surat lain sesudahnya):</p>
-                                <ul class="list-disc list-inside space-y-0.5">
+                                <ul class="list-disc list-inside space-y-0.5 max-h-40 overflow-y-auto">
                                     @foreach ($ringkasanBatalkanNomorBulk['tidak_bisa'] as $nomor)
                                         <li>{{ $nomor }}</li>
                                     @endforeach
@@ -790,7 +822,7 @@ new #[Layout('layouts.app')] class extends Component {
                     @endif
                 </div>
 
-                <div class="flex justify-end gap-2 mt-6">
+                <div class="flex justify-end gap-2 px-6 py-4 mt-4 border-t border-zinc-100 shrink-0">
                     <button type="button" wire:click="batalBatalkanNomor"
                         class="px-4 py-2 text-sm font-medium text-zinc-600 rounded-lg hover:bg-zinc-100">
                         Batal

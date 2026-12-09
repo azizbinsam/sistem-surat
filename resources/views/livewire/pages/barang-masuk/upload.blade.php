@@ -36,6 +36,8 @@ new #[Layout('layouts.app')] class extends Component {
         $reader = new PenerimaanBarangReader();
         Excel::import($reader, $this->file);
 
+        $tahunAktif = ($taAktif = app(\App\Services\TahunAnggaranResolver::class)->aktif(auth()->user()->sekolah)) ? (int) $taAktif->tahun : null;
+
         $parsed = [];
         foreach ($reader->rows as $i => $row) {
             // lewati baris kosong
@@ -51,15 +53,37 @@ new #[Layout('layouts.app')] class extends Component {
                 return;
             }
 
+            try {
+                $tanggalCarbon = \App\Support\TanggalExcel::parse($row['tanggal']);
+            } catch (\Throwable) {
+                $this->errorMsg = 'Baris ' . ($i + 2) . ': format tanggal "' . $row['tanggal'] . '" tidak dikenali. Gunakan tanggal Excel biasa atau teks YYYY-MM-DD.';
+                return;
+            }
+
+            // Tanggal harus di dalam tahun anggaran yang sedang aktif — kalau tidak, data
+            // diam-diam masuk ke tahun anggaran yang salah (dan nomor urutnya ikut salah).
+            if ($tahunAktif && $tanggalCarbon->year !== $tahunAktif) {
+                $this->errorMsg = 'Baris ' . ($i + 2) . ': tanggal ' . $tanggalCarbon->format('d-m-Y') . ' berada di tahun ' . $tanggalCarbon->year . ', sedangkan tahun anggaran yang aktif adalah ' . $tahunAktif . '. Pindah tahun anggaran lewat pemilih di bagian atas, atau perbaiki tanggalnya.';
+                return;
+            }
+            $tanggal = $tanggalCarbon->format('Y-m-d');
+
+            // Jumlah harus bilangan bulat positif (kolom DB integer; (int) biasa memotong 1,5 jadi 1 dan meloloskan negatif).
+            $jumlahMentah = is_string($row['jumlah']) ? trim($row['jumlah']) : $row['jumlah'];
+            if (!is_numeric($jumlahMentah) || (float) $jumlahMentah < 1 || (float) $jumlahMentah != floor((float) $jumlahMentah) || (float) $jumlahMentah > 1000000000) {
+                $this->errorMsg = 'Baris ' . ($i + 2) . ': Jumlah "' . $row['jumlah'] . '" tidak valid. Isi dengan bilangan bulat positif tanpa desimal.';
+                return;
+            }
+
             $masterBarang = $matcher->cari($row['nama_barang'], $sekolahId);
 
             $parsed[] = [
-                'tanggal' => \Carbon\Carbon::parse($row['tanggal'])->format('Y-m-d'),
+                'tanggal' => $tanggal,
                 'nomor_bpu' => trim($row['nomor_bpu']),
                 'nama_barang' => trim($row['nama_barang']),
                 'spesifikasi' => trim($row['spesifikasi']),
                 'satuan' => trim($row['satuan']),
-                'jumlah' => (int) $row['jumlah'],
+                'jumlah' => (int) $jumlahMentah,
                 'master_barang_id' => $masterBarang?->id,
                 'was_auto_matched' => $masterBarang !== null,
                 'kode_baru' => '',
@@ -250,6 +274,12 @@ new #[Layout('layouts.app')] class extends Component {
                     </strong>.
                     Satu Nomor BPU dapat muncul pada beberapa baris untuk item berbeda
                     dan akan otomatis digabung menjadi satu transaksi.
+                </p>
+
+                <p class="mt-1.5">
+                    Kolom <strong class="text-zinc-800">Tanggal</strong> boleh diisi tanggal Excel biasa, teks
+                    <strong class="text-zinc-800">2026-04-14</strong>, <strong class="text-zinc-800">14/04/2026</strong>
+                    (hari/bulan/tahun), atau <strong class="text-zinc-800">14 April 2026</strong>.
                 </p>
 
                 <p class="mt-1.5">
