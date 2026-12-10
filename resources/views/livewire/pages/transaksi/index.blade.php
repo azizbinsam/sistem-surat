@@ -6,6 +6,7 @@ use App\Services\AksesTriwulanService;
 use App\Services\NomorSuratService;
 use App\Services\PersediaanService;
 use App\Services\SuratWordGenerator;
+use App\Support\UrutanNomorReferensi;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -29,6 +30,9 @@ new #[Layout('layouts.app')] class extends Component {
     public array $pihakPeminta = [];
     public array $selected = [];
     public ?string $errorMsg = null;
+
+    /** Peringatan non-fatal saat unduh Word (mis. TTD/logo dilewati karena formatnya tidak didukung). */
+    public ?string $peringatanMsg = null;
     /** true kalau generate ditolak karena triwulannya belum dibeli — buat nampilin tautan ke halaman Langganan. */
     public bool $perluBeli = false;
 
@@ -312,11 +316,16 @@ new #[Layout('layouts.app')] class extends Component {
             ->with('sekolah', 'tahunAnggaran')
             // Nomor urut surat harus ngikutin kronologis tanggal transaksi, BUKAN urutan
             // klik/pilih/halaman user pas nge-select checkbox. generateNomorNpb() cuma
-            // nge-increment counter polos sesuai urutan dipanggil, jadi urutan query di sini
+            // nge-increment counter polos sesuai urutan dipanggil, jadi urutan di sini
             // yang nentuin urutan penomoran akhirnya.
-            ->orderBy('tanggal_npb')
-            ->orderBy('id')
-            ->get();
+            // Di dalam tanggal yang SAMA, urutannya ngikutin nomor referensi terkecil (0388 sebelum 0389),
+            // BUKAN urutan baris Excel. Diurutkan di PHP (angka depan dibaca sebagai bilangan) supaya
+            // hasilnya sama di SQLite dan MySQL.
+            ->get()
+            ->sort(fn($a, $b) => strcmp($a->tanggal_npb->format('Y-m-d'), $b->tanggal_npb->format('Y-m-d'))
+                ?: UrutanNomorReferensi::bandingkan($a->nomor_referensi_asal, $b->nomor_referensi_asal)
+                ?: $a->id <=> $b->id)
+            ->values();
 
         // yang sudah "selesai" dilewati (nomornya sudah ada, tidak boleh dibuat ulang)
         $belumGenerate = $daftar->where('status', '!=', 'selesai')->values();
@@ -381,6 +390,7 @@ new #[Layout('layouts.app')] class extends Component {
 
         $jumlah = $belumGenerate->count();
         $dilewati = $daftar->count() - $jumlah;
+        $infoLogo = $sekolah->logo_kabupaten ? '' : ' Catatan: logo kabupaten belum diunggah, kop surat akan kosong di bagian itu.';
         $infoKuota = $cek['pakai_kuota'] > 0
             ? ' Memakai ' . $cek['pakai_kuota'] . ' kuota percobaan gratis (sisa ' . ($cek['sisa_kuota'] - $cek['pakai_kuota']) . ').'
             : '';
@@ -390,17 +400,27 @@ new #[Layout('layouts.app')] class extends Component {
             if ($dilewati > 0) {
                 $pesan .= " ({$dilewati} transaksi yang sudah di-generate dilewati.)";
             }
-            session()->flash('success', $pesan . $infoKuota);
+            session()->flash('success', $pesan . $infoKuota . $infoLogo);
         } else {
-            session()->flash('success', 'Surat berhasil di-generate dengan nomor ' . $belumGenerate->first()->nomor_npb . '. Pakai menu aksi → Unduh Word untuk mengunduhnya.' . $infoKuota);
+            session()->flash('success', 'Surat berhasil di-generate dengan nomor ' . $belumGenerate->first()->nomor_npb . '. Pakai menu aksi → Unduh Word untuk mengunduhnya.' . $infoKuota . $infoLogo);
         }
     }
 
     // ===== UNDUH WORD — bikin file dari data yang SUDAH di-generate, lalu download. Tidak mengubah nomor/status.
 
+    protected function teksPeringatanGambar(SuratWordGenerator $wordGenerator): ?string
+    {
+        $daftar = $wordGenerator->peringatan();
+
+        return $daftar
+            ? 'Surat tetap dibuat, tetapi ada gambar yang dilewati: ' . implode(' ', $daftar) . ' Perbaiki gambarnya (Pengaturan Sekolah / data Pegawai), lalu unduh ulang.'
+            : null;
+    }
+
     public function unduhWord(int $transaksiId, SuratWordGenerator $wordGenerator)
     {
         $this->errorMsg = null;
+        $this->peringatanMsg = null;
 
         $transaksi = Transaksi::where('sekolah_id', auth()->user()->sekolah_id)
             ->with('sekolah', 'tahunAnggaran')
@@ -417,6 +437,7 @@ new #[Layout('layouts.app')] class extends Component {
         }
 
         $path = $wordGenerator->generate($transaksi);
+        $this->peringatanMsg = $this->teksPeringatanGambar($wordGenerator);
 
         return response()->download($path)->deleteFileAfterSend(true);
     }
@@ -424,6 +445,7 @@ new #[Layout('layouts.app')] class extends Component {
     public function unduhWordBulk(SuratWordGenerator $wordGenerator)
     {
         $this->errorMsg = null;
+        $this->peringatanMsg = null;
 
         if (empty($this->selected)) {
             $this->errorMsg = 'Pilih minimal 1 transaksi untuk diunduh.';
@@ -459,6 +481,7 @@ new #[Layout('layouts.app')] class extends Component {
             foreach ($daftar as $transaksi) {
                 $paths[] = $wordGenerator->generate($transaksi);
             }
+            $this->peringatanMsg = $this->teksPeringatanGambar($wordGenerator);
 
             File::ensureDirectoryExists(storage_path('app/generated'));
             $zip = new \ZipArchive();
@@ -547,6 +570,12 @@ new #[Layout('layouts.app')] class extends Component {
         <div class="mb-4 p-3 bg-emerald-50 text-emerald-700 rounded-lg text-sm border border-emerald-100">
             {{ session('success') }}</div>
     @endif
+    @if (!auth()->user()->sekolah?->logo_kabupaten)
+        <div data-peringatan="logo-kabupaten" class="mb-4 p-3 bg-amber-50 text-amber-800 rounded-lg text-sm border border-amber-200">
+            Logo kabupaten belum diunggah, jadi kop surat akan kosong di bagian itu.
+            <a href="{{ route('pengaturan.sekolah') }}#kop-surat" wire:navigate class="font-semibold underline ml-1">Unggah di Pengaturan Sekolah</a>
+        </div>
+    @endif
     @if ($errorMsg)
         <div class="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm border border-red-100">{{ $errorMsg }}
             @if ($perluBeli)
@@ -554,6 +583,10 @@ new #[Layout('layouts.app')] class extends Component {
                     Langganan</a>
             @endif
         </div>
+    @endif
+
+    @if ($peringatanMsg)
+        <div data-peringatan="gambar" class="mb-4 p-3 bg-amber-50 text-amber-800 rounded-lg text-sm border border-amber-200">{{ $peringatanMsg }}</div>
     @endif
 
     <div class="mb-4 flex flex-col sm:flex-row gap-3">

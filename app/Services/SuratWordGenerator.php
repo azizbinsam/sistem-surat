@@ -5,12 +5,25 @@ namespace App\Services;
 use App\Models\Pegawai;
 use App\Models\Transaksi;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpWord\TemplateProcessor;
 
 class SuratWordGenerator
 {
+    /** Satu-satunya format gambar (logo & TTD) yang dipakai di surat Word. */
+    public const FORMAT_GAMBAR = ['image/jpeg', 'image/png'];
+
+    /** @var array<string,string> peringatan gambar yang dilewati selama generate(), unik per pesan */
+    protected array $peringatan = [];
+
     public function __construct(protected PersediaanService $persediaan) {}
+
+    /** Daftar gambar (logo/TTD) yang dilewati karena formatnya tidak didukung atau filenya rusak. */
+    public function peringatan(): array
+    {
+        return array_values($this->peringatan);
+    }
 
     public function generate(Transaksi $transaksi): string
     {
@@ -23,8 +36,8 @@ class SuratWordGenerator
         $processor->setValue('nama_korwil', e($sekolah->nama_korwil), 3);
         $processor->setValue('nama_sekolah', e($sekolah->nama_sekolah), 3);
         $processor->setValue('alamat_sekolah', e($sekolah->alamat), 3);
-        $this->setLogoOrClear($processor, 'logo_kabupaten', $sekolah->logo_kabupaten, 3);
-        $this->setLogoOrClear($processor, 'logo_sekolah', $sekolah->logo_sekolah, 3);
+        $this->setLogoOrClear($processor, 'logo_kabupaten', $sekolah->logo_kabupaten, 3, 'Logo kabupaten');
+        $this->setLogoOrClear($processor, 'logo_sekolah', $sekolah->logo_sekolah, 3, 'Logo sekolah');
 
         // ==== NPB ====
         $peminta = $transaksi->pihakPeminta;
@@ -39,7 +52,7 @@ class SuratWordGenerator
         $processor->setValue('tanggal_npb', $this->formatTanggal($transaksi->tanggal_npb));
         $processor->setValue('nama_peminta', e($peminta->nama));
         $processor->setValue('nip_peminta', e($peminta->nip ?? '-'));
-        $this->setTtdOrClear($processor, 'ttd_peminta', $peminta->ttd_path);
+        $this->setTtdOrClear($processor, 'ttd_peminta', $peminta->ttd_path, 'TTD ' . $peminta->nama);
 
         // ==== SPB ====
         $pbp = Pegawai::where('sekolah_id', $sekolah->id)
@@ -50,7 +63,7 @@ class SuratWordGenerator
         $processor->setValue('jabatan_pbp', e($pbp->jabatan ?? '-'));
         $processor->setValue('nama_pbp', e($pbp->nama ?? '-'));
         $processor->setValue('nip_pbp', e($pbp->nip ?? '-'));
-        $this->setTtdOrClear($processor, 'ttd_pbp', $pbp->ttd_path ?? null);
+        $this->setTtdOrClear($processor, 'ttd_pbp', $pbp->ttd_path ?? null, 'TTD ' . ($pbp->nama ?? 'pengurus barang'));
 
         // ==== SPPB ====
         $kepsek = Pegawai::where('sekolah_id', $sekolah->id)
@@ -61,7 +74,7 @@ class SuratWordGenerator
         $processor->setValue('jabatan_resmi_sppb', e($sekolah->jabatan_resmi_sppb));
         $processor->setValue('nama_kepsek', e($kepsek->nama ?? '-'));
         $processor->setValue('nip_kepsek', e($kepsek->nip ?? '-'));
-        $this->setTtdOrClear($processor, 'ttd_kepsek', $kepsek->ttd_path ?? null);
+        $this->setTtdOrClear($processor, 'ttd_kepsek', $kepsek->ttd_path ?? null, 'TTD ' . ($kepsek->nama ?? 'kepala sekolah'));
 
         // ==== TABEL ITEM ====
         $items = $transaksi->items()->with('masterBarang')->get();
@@ -134,31 +147,59 @@ class SuratWordGenerator
         return Carbon::parse($tanggal)->locale('id')->isoFormat('D MMMM YYYY');
     }
 
-    protected function setLogoOrClear(TemplateProcessor $processor, string $key, ?string $path, int $limit = 1): void
+    protected function setLogoOrClear(TemplateProcessor $processor, string $key, ?string $path, int $limit = 1, string $label = 'Logo'): void
     {
-        if ($path && Storage::disk('public')->exists($path)) {
-            $processor->setImageValue($key, [
-                'path' => Storage::disk('public')->path($path),
-                'width' => 70,
-                'height' => 70,
-                'ratio' => true,
-            ]);
-        } else {
+        $ukuran = ['width' => 70, 'height' => 70, 'ratio' => true];
+
+        if (!$this->pasangGambar($processor, $key, $path, $ukuran, $label)) {
             $processor->setValue($key, '', $limit);
         }
     }
 
-    protected function setTtdOrClear(TemplateProcessor $processor, string $key, ?string $path): void
+    protected function setTtdOrClear(TemplateProcessor $processor, string $key, ?string $path, string $label = 'TTD'): void
     {
-        if ($path && Storage::disk('public')->exists($path)) {
-            $processor->setImageValue($key, [
-                'path' => Storage::disk('public')->path($path),
-                'width' => 120,
-                'height' => 60,
-                'ratio' => true,
-            ]);
-        } else {
+        $ukuran = ['width' => 120, 'height' => 60, 'ratio' => true];
+
+        if (!$this->pasangGambar($processor, $key, $path, $ukuran, $label)) {
             $processor->setValue($key, '');
         }
+    }
+
+    /**
+     * Pasang gambar ke penanda template. Return false kalau gambar tidak dipakai (kosong / file tidak ada /
+     * format tidak didukung / rusak) — pemanggil lalu mengosongkan penandanya supaya surat TETAP jadi.
+     * Format yang tidak didukung atau rusak dicatat sebagai peringatan supaya bisa ditampilkan ke pengguna.
+     */
+    protected function pasangGambar(TemplateProcessor $processor, string $key, ?string $path, array $ukuran, string $label): bool
+    {
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            return false;
+        }
+
+        $lengkap = Storage::disk('public')->path($path);
+        $info = @getimagesize($lengkap);
+
+        if (!is_array($info) || !in_array($info['mime'] ?? null, self::FORMAT_GAMBAR, true)) {
+            $this->catatPeringatan($label . ' tidak dimuat: formatnya tidak didukung (gunakan JPG atau PNG).', $key, $path);
+
+            return false;
+        }
+
+        try {
+            $processor->setImageValue($key, ['path' => $lengkap] + $ukuran);
+
+            return true;
+        } catch (\Throwable $e) {
+            $this->catatPeringatan($label . ' tidak dimuat: file gambarnya rusak atau tidak bisa dibaca.', $key, $path, $e->getMessage());
+
+            return false;
+        }
+    }
+
+    protected function catatPeringatan(string $pesan, string $key, string $path, ?string $detail = null): void
+    {
+        $this->peringatan[$pesan] = $pesan;
+
+        Log::warning('SuratWordGenerator: gambar dilewati', ['penanda' => $key, 'path' => $path, 'pesan' => $pesan, 'detail' => $detail]);
     }
 }

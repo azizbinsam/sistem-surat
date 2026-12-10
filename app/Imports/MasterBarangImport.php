@@ -2,6 +2,7 @@
 
 namespace App\Imports;
 
+use App\Imports\Concerns\NormalisasiSel;
 use App\Models\MasterBarang;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToModel;
@@ -10,6 +11,8 @@ use Maatwebsite\Excel\Concerns\WithValidation;
 
 class MasterBarangImport implements ToModel, WithHeadingRow, WithValidation, SkipsEmptyRows
 {
+    use NormalisasiSel;
+
     /** Kode barang yang dilewati (udah ada di database ATAU duplikat di dalam file yang sama). */
     protected array $dilewati = [];
 
@@ -22,7 +25,7 @@ class MasterBarangImport implements ToModel, WithHeadingRow, WithValidation, Ski
 
     public function model(array $row)
     {
-        $kode = trim($row['kode_barang']);
+        $kode = $this->teks($row['kode_barang']) ?? '';
         $normalized = strtolower($kode);
 
         // Duplikat di DALAM file excel yang sama -> skip, baris pertama yang menang.
@@ -49,11 +52,17 @@ class MasterBarangImport implements ToModel, WithHeadingRow, WithValidation, Ski
         return new MasterBarang([
             'sekolah_id' => $this->sekolahId,
             'kode_barang' => $kode,
-            'nama_barang' => $row['nama_barang'],
-            'kategori' => $row['kategori'] ?? null,
-            'satuan_default' => $row['satuan_default'],
-            'spesifikasi_default' => $row['spesifikasi_default'] ?? null,
+            'nama_barang' => $this->teks($row['nama_barang']),
+            'kategori' => $this->teks($row['kategori'] ?? null),
+            'satuan_default' => $this->teks($row['satuan_default']),
+            'spesifikasi_default' => $this->teks($row['spesifikasi_default'] ?? null),
         ]);
+    }
+
+    /** Kode/nama yang diketik sebagai angka di Excel (mis. 1001) jangan ditolak aturan `string`. */
+    public function prepareForValidation($data, $index)
+    {
+        return $this->kolomAngkaKeTeks($data, ['kode_barang', 'nama_barang', 'kategori', 'satuan_default', 'spesifikasi_default']);
     }
 
     public function rules(): array

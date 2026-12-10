@@ -112,6 +112,28 @@ class GoogleAuthTest extends TestCase
         $this->assertSame(1, User::where('email', 'budi@gmail.com')->count()); // nggak duplikat
     }
 
+    public function test_menautkan_akun_manual_belum_terverifikasi_mematikan_password_lama(): void
+    {
+        // Skenario: orang lain mendaftar manual dengan email korban (belum terverifikasi), lalu korban login via Google.
+        $existing = User::factory()->unverified()->create(['email' => 'budi@gmail.com', 'google_id' => null]);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('password', $existing->password));
+
+        $this->fakeGoogleUser(email: 'budi@gmail.com');
+        $this->get(route('google.callback'))->assertRedirect(route('dashboard'));
+
+        $this->assertFalse(\Illuminate\Support\Facades\Hash::check('password', $existing->fresh()->password));
+    }
+
+    public function test_menautkan_akun_manual_yang_sudah_terverifikasi_tidak_mengubah_password(): void
+    {
+        $existing = User::factory()->create(['email' => 'budi@gmail.com', 'google_id' => null]);
+
+        $this->fakeGoogleUser(email: 'budi@gmail.com');
+        $this->get(route('google.callback'))->assertRedirect(route('dashboard'));
+
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('password', $existing->fresh()->password));
+    }
+
     public function test_callback_login_langsung_kalau_google_id_udah_pernah_match(): void
     {
         $user = User::factory()->create(['google_id' => '1234567890']);

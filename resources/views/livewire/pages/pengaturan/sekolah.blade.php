@@ -34,6 +34,9 @@ new #[Layout('layouts.app')] class extends Component {
     public $logo_sekolah_baru;
     public $logo_kabupaten_baru;
 
+    /** Logo yang sedang menunggu konfirmasi hapus: null | 'sekolah' | 'kabupaten' (dipakai x-modal-konfirmasi-hapus). */
+    public ?string $hapusLogoJenis = null;
+
     public string $password_baru = '';
     public string $password_baru_confirmation = '';
 
@@ -114,11 +117,13 @@ new #[Layout('layouts.app')] class extends Component {
                 'jabatan_resmi_sppb' => ['required', 'string', 'max:255'],
                 'kode_klasifikasi_surat' => ['required', 'string', 'max:50'],
                 'nomor_urut_terakhir' => ['required', 'integer', 'min:0'],
-                'logo_sekolah_baru' => ['nullable', 'image', 'max:2048'],
-                'logo_kabupaten_baru' => ['nullable', 'image', 'max:2048'],
+                'logo_sekolah_baru' => ['nullable', 'mimes:jpg,jpeg,png', 'max:2048'],
+                'logo_kabupaten_baru' => ['nullable', 'mimes:jpg,jpeg,png', 'max:2048'],
             ],
             [
                 'npsn.unique' => 'NPSN ini sudah dipakai akun lain. Satu sekolah cuma boleh punya satu akun.',
+                'logo_sekolah_baru.mimes' => 'Logo sekolah harus berformat JPG atau PNG.',
+                'logo_kabupaten_baru.mimes' => 'Logo kabupaten harus berformat JPG atau PNG.',
             ],
         );
 
@@ -160,6 +165,60 @@ new #[Layout('layouts.app')] class extends Component {
         session()->flash('success_profil', 'Profil sekolah berhasil diperbarui.');
         $this->logo_sekolah_baru = null;
         $this->logo_kabupaten_baru = null;
+    }
+
+    protected const JENIS_LOGO = ['sekolah', 'kabupaten'];
+
+    /** Buka modal konfirmasi hapus untuk logo 'sekolah' atau 'kabupaten'. */
+    public function mintaHapusLogo(string $jenis): void
+    {
+        if (in_array($jenis, self::JENIS_LOGO, true)) {
+            $this->hapusLogoJenis = $jenis;
+        }
+    }
+
+    public function batalHapusLogo(): void
+    {
+        $this->hapusLogoJenis = null;
+    }
+
+    /**
+     * Hapus logo yang sudah tersimpan (file di storage + kolomnya), sekaligus membatalkan file baru yang dipilih
+     * tapi belum disimpan. Surat berikutnya dibuat tanpa logo itu (SuratWordGenerator mengosongkan penanda
+     * logo di template kalau logonya tidak ada). Nilai $hapusLogoJenis datang dari klien, jadi divalidasi ulang.
+     */
+    public function eksekusiHapusLogo(): void
+    {
+        $jenis = $this->hapusLogoJenis;
+        $this->hapusLogoJenis = null;
+
+        if (!in_array($jenis, self::JENIS_LOGO, true)) {
+            return;
+        }
+
+        $kolom = 'logo_' . $jenis;
+        $kolomBaru = $kolom . '_baru';
+
+        if ($this->sekolah->{$kolom}) {
+            Storage::disk('public')->delete($this->sekolah->{$kolom});
+            $this->sekolah->update([$kolom => null]);
+        }
+
+        $this->{$kolomBaru} = null;
+        $this->resetErrorBag($kolomBaru);
+
+        session()->flash('success_profil', 'Logo ' . $jenis . ' dihapus. Surat berikutnya dibuat tanpa logo ini.');
+    }
+
+    /** Batalkan file logo yang baru dipilih tapi belum disimpan. Tidak menyentuh logo yang sudah tersimpan. */
+    public function batalPilihLogo(string $jenis): void
+    {
+        if (!in_array($jenis, self::JENIS_LOGO, true)) {
+            return;
+        }
+
+        $this->{'logo_' . $jenis . '_baru'} = null;
+        $this->resetErrorBag('logo_' . $jenis . '_baru');
     }
 
     public function gantiPassword(): void
@@ -329,12 +388,12 @@ new #[Layout('layouts.app')] class extends Component {
                 {{-- Logo & Kop Surat --}}
                 <section id="kop-surat" class="bg-white rounded-xl border border-zinc-100 shadow-sm p-6 scroll-mt-6">
                     <h2 class="text-base font-semibold text-zinc-900">Logo & Kop Surat</h2>
-                    <p class="text-xs text-zinc-500 mt-0.5 mb-5">Format gambar (JPG/PNG), maksimal 2MB per file.</p>
+                    <p class="text-xs text-zinc-500 mt-0.5 mb-5">Format gambar (JPG/PNG), maksimal 2MB per file. Logo kabupaten wajib ada di kop surat. Logo sekolah opsional — kalau sekolah tidak punya logo, biarkan kosong.</p>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {{-- Logo Sekolah --}}
                         <div>
-                            <x-input-label value="Logo Sekolah" />
+                            <x-input-label value="Logo Sekolah (opsional)" />
                             <label for="logo_sekolah_baru"
                                 class="mt-1 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-zinc-200 rounded-lg p-4 cursor-pointer hover:border-emerald-300 hover:bg-emerald-50/30 transition-colors">
                                 @if ($logo_sekolah_baru)
@@ -355,8 +414,19 @@ new #[Layout('layouts.app')] class extends Component {
                                     <span class="text-xs text-zinc-500">Klik untuk upload logo sekolah</span>
                                 @endif
                                 <input id="logo_sekolah_baru" type="file" wire:model="logo_sekolah_baru"
-                                    accept="image/*" class="hidden">
+                                    accept="image/png,image/jpeg" class="hidden">
                             </label>
+                            @if ($sekolah->logo_sekolah)
+                                <button type="button" wire:click="mintaHapusLogo('sekolah')"
+                                    class="mt-2 text-xs text-red-600 hover:text-red-700 hover:underline">
+                                    Hapus logo sekolah
+                                </button>
+                            @elseif ($logo_sekolah_baru)
+                                <button type="button" wire:click="batalPilihLogo('sekolah')"
+                                    class="mt-2 text-xs text-zinc-500 hover:text-zinc-700 hover:underline">
+                                    Batalkan pilihan logo
+                                </button>
+                            @endif
                             <div wire:loading wire:target="logo_sekolah_baru" class="text-xs text-zinc-400 mt-1">
                                 Mengunggah...</div>
                             <x-input-error :messages="$errors->get('logo_sekolah_baru')" class="mt-1" />
@@ -364,7 +434,7 @@ new #[Layout('layouts.app')] class extends Component {
 
                         {{-- Logo Kabupaten --}}
                         <div>
-                            <x-input-label value="Logo Kabupaten" />
+                            <x-input-label value="Logo Kabupaten (wajib)" />
                             <label for="logo_kabupaten_baru"
                                 class="mt-1 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-zinc-200 rounded-lg p-4 cursor-pointer hover:border-emerald-300 hover:bg-emerald-50/30 transition-colors">
                                 @if ($logo_kabupaten_baru)
@@ -386,8 +456,19 @@ new #[Layout('layouts.app')] class extends Component {
                                     <span class="text-xs text-zinc-500">Klik untuk upload logo kabupaten</span>
                                 @endif
                                 <input id="logo_kabupaten_baru" type="file" wire:model="logo_kabupaten_baru"
-                                    accept="image/*" class="hidden">
+                                    accept="image/png,image/jpeg" class="hidden">
                             </label>
+                            @if ($sekolah->logo_kabupaten)
+                                <button type="button" wire:click="mintaHapusLogo('kabupaten')"
+                                    class="mt-2 text-xs text-red-600 hover:text-red-700 hover:underline">
+                                    Hapus logo kabupaten
+                                </button>
+                            @elseif ($logo_kabupaten_baru)
+                                <button type="button" wire:click="batalPilihLogo('kabupaten')"
+                                    class="mt-2 text-xs text-zinc-500 hover:text-zinc-700 hover:underline">
+                                    Batalkan pilihan logo
+                                </button>
+                            @endif
                             <div wire:loading wire:target="logo_kabupaten_baru" class="text-xs text-zinc-400 mt-1">
                                 Mengunggah...</div>
                             <x-input-error :messages="$errors->get('logo_kabupaten_baru')" class="mt-1" />
@@ -558,4 +639,17 @@ new #[Layout('layouts.app')] class extends Component {
             </section>
         </div>
     </div>
+
+    <x-modal-konfirmasi-hapus :show="$hapusLogoJenis !== null"
+        :title="$hapusLogoJenis === 'kabupaten' ? 'Hapus Logo Kabupaten?' : 'Hapus Logo Sekolah?'"
+        confirm-method="eksekusiHapusLogo" cancel-method="batalHapusLogo" confirm-label="Ya, Hapus Logo">
+        @if ($hapusLogoJenis === 'kabupaten')
+            <p>Logo kabupaten <strong>wajib</strong> ada di kop surat. Hapus hanya kalau salah unggah, dan segera
+                unggah logo yang benar. Surat yang dibuat sebelum logo baru diunggah akan memiliki kop kosong di
+                bagian itu.</p>
+        @else
+            <p>Logo sekolah akan dihapus dan surat berikutnya dibuat tanpa logo sekolah. Anda bisa mengunggah
+                logo lagi kapan saja.</p>
+        @endif
+    </x-modal-konfirmasi-hapus>
 </div>

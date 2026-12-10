@@ -28,7 +28,9 @@
                 'nip' => ['nullable', 'string', 'max:50'],
                 'jabatan' => ['required', 'string', 'max:255'],
                 'kategori' => ['required', 'in:kepala_sekolah,pengurus_barang_pembantu,guru,tendik'],
-                'ttd' => ['nullable', 'image', 'max:2048'], // maks 2MB
+                'ttd' => ['nullable', 'mimes:jpg,jpeg,png', 'max:2048'], // maks 2MB, hanya JPG/PNG
+            ], [
+                'ttd.mimes' => 'Tanda tangan harus berformat JPG atau PNG.',
             ]);
     
             $ttdPath = null;
@@ -119,7 +121,7 @@
                 <div class="md:col-span-2">
                     <x-input-label for="ttd" value="Tanda Tangan (opsional)" />
 
-                    <input type="file" wire:model="ttd" id="ttd" accept="image/*"
+                    <input type="file" wire:model="ttd" id="ttd" accept="image/png,image/jpeg"
                         class="block mt-1 w-full text-sm text-zinc-600
                         file:mr-4 file:py-2 file:px-4
                         file:rounded-lg file:border-0

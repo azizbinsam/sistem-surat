@@ -100,8 +100,8 @@ new #[Layout('layouts.app')] class extends Component {
             ],
             [
                 'kunci' => 'logo',
-                'label' => 'Unggah logo sekolah untuk kop surat',
-                'selesai' => filled($sekolah->logo_sekolah),
+                'label' => 'Unggah logo kabupaten untuk kop surat (logo sekolah opsional)',
+                'selesai' => filled($sekolah->logo_kabupaten),
                 'petunjuk' => null,
                 'url' => route('pengaturan.sekolah') . '#kop-surat',
             ],

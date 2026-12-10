@@ -38,10 +38,18 @@ class GoogleAuthController extends Controller
             $user = User::where('email', $googleUser->getEmail())->first();
 
             if ($user) {
+                // Akun manual yang emailnya BELUM terverifikasi bisa saja didaftarkan orang lain memakai email ini
+                // (login tidak mewajibkan verifikasi). Saat pemilik email asli menautkannya lewat Google, password lama
+                // dimatikan supaya pendaftar awal tidak ikut memegang akun itu. Pemilik bisa membuat password baru lewat "Lupa password".
+                $belumTerverifikasi = $user->email_verified_at === null;
+
                 $user->forceFill([
                     'google_id' => $googleUser->getId(),
                     'email_verified_at' => $user->email_verified_at ?? now(),
-                ])->save();
+                ] + ($belumTerverifikasi ? [
+                    'password' => Hash::make(Str::random(40)),
+                    'remember_token' => Str::random(60),
+                ] : []))->save();
             } else {
                 $user = new User();
                 $user->forceFill([
